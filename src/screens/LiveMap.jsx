@@ -223,10 +223,10 @@ export default function LiveMap() {
       <PageHead title="Live map" sub={trucks.length ? `${liveCount} live now, ${trucks.length - liveCount} last seen earlier.` : 'Where the trucks are, from the crew’s phones.'} />
       <div className="lm-wrap">
         <MapView trucks={trucks} followId={follow} onFollow={setFollow} />
-        <aside className="lm-side">
+        <aside className={`lm-side${trucks.length ? '' : ' quiet'}`}>
           <div className="lm-side-h"><Radio size={15} />Trucks</div>
           {trucks.length === 0 && (
-            <p className="lm-empty">No trucks are sharing their location right now. A truck appears here when its operator taps <b>Start travel</b> on a job, and stays live while the Craneworx app is open on their phone.</p>
+            <p className="lm-empty">None sharing right now. A truck appears when its operator taps <b>Start travel</b>.</p>
           )}
           {trucks.map((t) => (
             <div key={t.id} className={`lm-row${follow === t.id ? ' on' : ''}`}>

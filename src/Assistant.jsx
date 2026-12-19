@@ -110,18 +110,22 @@ export function AskHome() {
   const s = useStore(), chat = useContext(Chat)
   const scroller = useRef(null)
   useEffect(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight }, [chat.msgs])
-  const first = (s.me.name || '').split(' ')[0]
+  const live = chat.msgs.length > 0
   return (
-    <section className="ai-home" aria-label="Ask about the business">
-      <div className="ai-home-top">
-        <span className="ai-mark"><Sparkles size={18} /></span>
-        <div className="grow"><h2>{first ? `${first}, ask` : 'Ask'} anything about the business</h2><p>Jobs, money, crew and cranes, answered from your live records.</p></div>
-        {chat.msgs.length > 0 && <button type="button" className="ai-ic" onClick={chat.reset} title="Start again" aria-label="Start again"><RotateCcw size={16} /></button>}
+    <section className={`ai-home${live ? ' live' : ''}`} aria-label="Ask about the business">
+      <div className="ai-home-row">
+        <div className="ai-home-top">
+          <span className="ai-mark"><Sparkles size={18} /></span>
+          <div className="grow">
+            <h2>Ask anything about the business</h2>
+            <p>Answered from your live records.{s.ai === false && <a className="ai-tag" href="#settings" title="It needs an Anthropic API key added in Supabase before it can answer.">Not connected</a>}</p>
+          </div>
+          {live && <button type="button" className="ai-ic" onClick={chat.reset} title="Start again" aria-label="Start again"><RotateCcw size={16} /></button>}
+        </div>
+        {live && <div className="ai-home-thread" ref={scroller}><Thread msgs={chat.msgs} /></div>}
+        <AskBox chat={chat} placeholder="Ask about jobs, money, crew, cranes…" />
       </div>
-      {chat.msgs.length > 0 && <div className="ai-home-thread" ref={scroller}><Thread msgs={chat.msgs} /></div>}
-      <AskBox chat={chat} placeholder="Ask about jobs, money, crew, cranes…" />
-      {chat.msgs.length === 0 && <div className="ai-chips">{IDEAS.map((q) => <button type="button" key={q} onClick={() => chat.send(q)}>{q}</button>)}</div>}
-      {s.ai === false && <div className="ai-note">Not connected yet. It needs an Anthropic API key added in Supabase before it can answer.</div>}
+      {!live && <div className="ai-chips">{IDEAS.map((q) => <button type="button" key={q} onClick={() => chat.send(q)}>{q}</button>)}</div>}
     </section>
   )
 }

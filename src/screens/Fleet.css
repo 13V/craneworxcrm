@@ -36,3 +36,6 @@
 .fleet-hero-3d { position: relative; height: 280px; padding: 0; overflow: hidden }
 .fleet-hero-3d .fleet-sil { margin: auto }
 .fleet-hero-hint { position: absolute; left: 10px; bottom: 8px; pointer-events: none }
+
+.fleet-tonnes { position: absolute; left: 10px; top: 8px; font: 700 20px/1 var(--body); color: var(--ink); letter-spacing: -.02em }
+.fleet-tonnes small { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 1px }

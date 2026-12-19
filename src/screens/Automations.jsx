@@ -61,7 +61,7 @@ function Rule({ rule, cfg, links, preview, sentCount, save }) {
   }
   const toggle = (next) => save(rule, { ...cfg, on: next, ...(next ? { since: nowStamp() } : {}) }, `Automation ${next ? 'switched on' : 'switched off'}: ${rule.title}`)
   return (
-    <div className={`au-rule${on ? ' on' : ''}`}>
+    <div className={`au-rule${on ? ' on' : ''}${open ? ' open' : ''}`}>
       <div className="au-top">
         <span className="au-ic"><Icon size={18} /></span>
         <div className="grow">

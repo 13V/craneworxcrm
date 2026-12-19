@@ -114,7 +114,7 @@ export default function Today() {
   const ws = data.weekDays[0], we = data.weekDays[4]
   const hero = data.today.find((j) => j.status === 'onsite') || data.today.find((j) => ['booked', 'confirmed'].includes(j.status) && toMin(j.start) >= nowMin) || null
   const urgent = data.att.filter((x) => x.tone === 'red').length
-  const shownAtt = allAtt ? data.att : data.att.slice(0, 4)
+  const shownAtt = allAtt ? data.att : data.att.slice(0, 8)
   const avail = data.fleet.filter((f) => f.tone === 'green').length
   const shop = data.fleet.filter((f) => f.tone === 'red').length
 
@@ -214,7 +214,7 @@ export default function Today() {
         <div className="stack" style={{ gap: 16 }}>
           <Card title={<>Needs attention <span className="today-count">{data.att.length}</span></>} action={urgent ? <span className="small today-urgent">{urgent} urgent</span> : null}>
             {data.att.length === 0 ? <Empty><CheckCircle2 size={18} /> All clear.</Empty> : (
-              <div className="list">
+              <div className={`list${allAtt ? '' : ' att-short'}`}>
                 {shownAtt.map((x, i) => (
                   <a key={i} href={x.href} className="li today-att">
                     <span className={`today-att-ico ${x.tone}`}><x.Icon size={17} /></span>
@@ -223,7 +223,7 @@ export default function Today() {
                     <ChevronRight size={18} className="only-phone muted" />
                   </a>
                 ))}
-                {data.att.length > 4 && <button className="today-more" onClick={() => setAllAtt((v) => !v)}>{allAtt ? 'Show fewer' : `Show all ${data.att.length}`}</button>}
+                {data.att.length > 4 && <button className={`today-more${data.att.length > 8 ? '' : ' only-phone-block'}`} onClick={() => setAllAtt((v) => !v)}>{allAtt ? 'Show fewer' : `Show all ${data.att.length}`}</button>}
               </div>
             )}
           </Card>

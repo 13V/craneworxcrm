@@ -103,11 +103,11 @@
   .bill-cust-head .row .btn { flex: 1; min-height: 40px }
 }
 
-.bill-docket-toggle { display: none }
-@media (max-width: 900px) {
-  .bill-docket-toggle { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; border: 0; border-top: 1px solid var(--line); background: none; padding: 10px 14px; min-height: 44px; font-size: 13px; color: var(--muted); cursor: pointer; text-align: left }
-  .bill-docket-toggle span { display: inline-flex; align-items: center; gap: 5px }
-  .bill-docket-toggle svg { color: var(--green) }
-  .bill-docket-toggle b { color: var(--ink); white-space: nowrap }
-  .bill-docket:not(.open) .bill-docket-body { display: none }
-}
+.bill-docket-toggle { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; border: 0; border-top: 1px solid var(--line); background: none; padding: 8px 16px; min-height: 40px; font-size: 13px; color: var(--muted); cursor: pointer; text-align: left }
+.bill-docket-toggle:hover { background: var(--panel-2) }
+.bill-docket-toggle span { display: inline-flex; align-items: center; gap: 5px }
+.bill-docket-toggle svg { color: var(--green) }
+.bill-docket-toggle b { color: var(--link); white-space: nowrap }
+.bill-docket:not(.open) .bill-docket-body { display: none }
+.bill-docket.open .bill-docket-body { border-top: 1px solid var(--line) }
+@media (max-width: 900px) { .bill-docket-toggle { padding: 10px 14px; min-height: 44px } }

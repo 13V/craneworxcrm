@@ -78,3 +78,9 @@
   .enq-doc-lines { font-size: 12px }
   .enq-doc-lines th, .enq-doc-lines td { padding-left: 4px; padding-right: 4px }
 }
+
+.enq-actions .btn.ghost { margin-left: auto; padding-inline: 8px }
+.enq-actions { flex-wrap: nowrap }
+.enq-actions .btn { white-space: nowrap; padding-inline: 10px }
+@media (max-width: 760px) { .enq-actions { flex-wrap: wrap } }
+.enq-actions .btn svg { flex: none }

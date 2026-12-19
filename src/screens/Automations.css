@@ -37,8 +37,9 @@
 .au .empty svg { vertical-align: -3px; margin-right: 4px; color: var(--orange) }
 @media (max-width: 760px) {
   .au-rule { padding: 14px }
-  .au-top { flex-wrap: wrap }
-  .au-side { flex-direction: row-reverse; align-items: center; width: 100%; justify-content: flex-end; padding-left: 52px }
+  .au-top { align-items: center }
+  .au-side .badge { display: none }
+  .au-rule:not(.open) .au-flow, .au-rule:not(.open) .au-meta { display: none }
   .au-rule .alert, .au-warn, .au-more, .au-open { margin-left: 0 }
   .au-field { width: calc(50% - 6px) }
 }

@@ -28,3 +28,6 @@
   .lm-map { height: 58vh }
   .lm-side { position: static; width: auto; max-height: none; margin-top: 12px; backdrop-filter: none; background: var(--panel); border-color: var(--line); box-shadow: none }
 }
+
+.lm-side.quiet { width: 250px; padding: 12px; gap: 6px; font-size: 13px }
+.lm-side.quiet > :not(.lm-side-h):not(.lm-empty) { display: none }

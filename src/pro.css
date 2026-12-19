@@ -392,3 +392,22 @@ button.nav-a { width: 100%; border: 0; background: none; cursor: pointer; font-f
 .form-grid .full { grid-column: 1 / -1 }
 @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr } }
 .link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px }
+
+/* Schedule bars on Home: one line each, time after the title */
+@media (min-width: 901px) {
+  .yard-block { display: flex; align-items: center; gap: 7px; white-space: nowrap }
+  .yard-block .t { flex: 0 1 auto; min-width: 0 }
+  .yard-block .s { flex: 0 100 auto; min-width: 0 }
+  .today .g-main { align-items: start }
+}
+@media (max-width: 900px) { .att-short .today-att:nth-child(n+5) { display: none } }
+/* Top menu: the less used pages fold into More on smaller screens */
+.mnav-more { display: none; align-items: center; gap: 6px; padding: 0 11px; border: 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent; background: none; font: 500 13px var(--body); color: light-dark(#34424e, #c7d1d9); cursor: pointer; white-space: nowrap }
+.mnav-more svg { color: var(--muted) }
+.mnav-more:hover { background: var(--panel-2); color: var(--ink) }
+.mnav-more.on { color: var(--ink); font-weight: 650; border-bottom-color: var(--orange) }
+.mnav-pop { position: fixed; top: 92px; min-width: 200px; padding: 6px; display: grid; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 8px 24px rgb(16 24 40 / .16); z-index: 50 }
+.mnav .mnav-pop a { height: 36px; border: 0; border-radius: 6px }
+.mnav .mnav-pop a.on { background: var(--panel-2) }
+@media (max-width: 1380px) { .mnav > a.nav-x { display: none } .mnav-more { display: inline-flex } }
+@media (min-width: 1381px) { .mnav-pop { display: none } }

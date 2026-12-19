@@ -62,7 +62,7 @@ function draw(canvas, asset, yaw, tilt) {
   const cam = st.camera; cam.aspect = w / h
   const vFov = (cam.fov * Math.PI) / 180, hFov = 2 * Math.atan(Math.tan(vFov / 2) * cam.aspect)
   // Wide enough for the length when it's side-on, tall enough for the boom, plus room for depth.
-  const dist = Math.max(m.radius / Math.tan(hFov / 2), (m.height * 0.56) / Math.tan(vFov / 2)) * 1.06 + m.radius * 0.55
+  const dist = Math.max(m.radius / Math.tan(hFov / 2), (m.height * 0.56) / Math.tan(vFov / 2)) * 1.0 + m.radius * 0.4
   cam.position.set(0, m.height / 2 + dist * Math.sin(tilt), dist * Math.cos(tilt)); cam.lookAt(0, m.height * 0.46, 0); cam.updateProjectionMatrix()
   st.renderer.render(st.scene, cam)
   st.scene.remove(m.holder)

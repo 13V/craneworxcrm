@@ -321,7 +321,7 @@ function DocketCard({ j, p, checked, disabled, onToggle }) {
         <div className="bill-docket-total num">{money(p.total, true)}<span className="small muted">inc GST</span></div>
       </div>
       <button className="bill-docket-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span><CheckCircle2 size={14} /> Signed by {d.signedBy}</span><b>{open ? 'Hide docket' : 'Show docket'}</b>
+        <span><CheckCircle2 size={14} /> Signed by {d.signedBy}, {time12(d.start)}–{time12(d.finish)}</span><b>{open ? 'Hide docket' : 'Show docket'}</b>
       </button>
       <div className="bill-docket-body">
         <div className="bill-sum">

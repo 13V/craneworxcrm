@@ -192,6 +192,7 @@ function FleetList() {
               <div className="fleet-card-top">
                 <Machine asset={a} />
                 <Badge tone={st.tone} dot>{st.label}</Badge>
+                {a.tonnes >= 1 && <span className="fleet-tonnes num">{a.tonnes}<small>t</small></span>}
               </div>
               <div>
                 <div className="fleet-name">{a.name}</div>

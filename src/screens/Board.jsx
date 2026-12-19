@@ -60,9 +60,11 @@ export default function Board() {
   const unallocAll = live.filter((j) => !j.assetId && j.date >= TODAY).sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1))
   const unallocOutside = unallocAll.filter((j) => !days.includes(j.date))
 
+  // The catch-all row only takes up space when something in this week needs it.
+  const loose = inWeek.some((j) => (view === 'assets' ? !j.assetId : !j.operatorId))
   const rows = view === 'assets'
-    ? [{ id: 'none', name: 'Unallocated' }, ...s.assets]
-    : [{ id: 'none', name: 'No operator' }, ...s.crew]
+    ? [...(loose ? [{ id: 'none', name: 'Unallocated' }] : []), ...s.assets]
+    : [...(loose ? [{ id: 'none', name: 'No operator' }] : []), ...s.crew]
   const inCell = (row, d) => inWeek.filter((j) => j.date === d && (view === 'assets'
     ? (row.id === 'none' ? !j.assetId : j.assetId === row.id)
     : (row.id === 'none' ? !j.operatorId : j.operatorId === row.id || j.dogmanId === row.id))).sort((a, b) => toMin(a.start) - toMin(b.start))

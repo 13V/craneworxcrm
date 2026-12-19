@@ -39,6 +39,7 @@ export default function App() {
   const [bell, setBell] = useState(false)
   const [meOpen, setMeOpen] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
+  const [more, setMore] = useState(null)
 
   const counts = useMemo(() => {
     const newEnq = s.enquiries.filter((e) => e.status === 'new').length
@@ -73,6 +74,9 @@ export default function App() {
     ['map', 'Live map', MapIcon], ['fleet', 'Fleet', Truck], ['crew', 'Crew', HardHat], ['compliance', 'Compliance', ShieldCheck, counts.comp],
     ['billing', 'Invoices', Receipt, counts.toInvoice], ['timesheets', 'Timesheets', Clock], ['automations', 'Automations', Zap],
   ]
+  // On smaller screens these fold into More so the menu never runs off the edge.
+  const folded = ['compliance', 'timesheets', 'automations']
+  const foldedCount = nav.filter(([id]) => folded.includes(id)).reduce((t, n) => t + (n[3] || 0), 0)
   const groups = [['Work', nav.slice(0, 6)], ['Yard', nav.slice(6, 9)], ['Money', nav.slice(9, 11)], ['Office', nav.slice(11)]]
   const recent = [...s.activity].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8)
 
@@ -116,8 +120,19 @@ export default function App() {
       </header>
       <nav className="mnav" aria-label="Main">
         {nav.map(([id, label, Icon, count]) => (
-          <a key={id} href={`#${id}`} className={active === id ? 'on' : ''}><Icon size={15} />{label}{count ? <span className="count">{count}</span> : null}</a>
+          <a key={id} href={`#${id}`} className={`${active === id ? 'on' : ''}${folded.includes(id) ? ' nav-x' : ''}`}><Icon size={15} />{label}{count ? <span className="count">{count}</span> : null}</a>
         ))}
+        <button type="button" className={`mnav-more${folded.includes(active) ? ' on' : ''}`} aria-expanded={!!more}
+          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMore(more ? null : { left: Math.min(r.left, window.innerWidth - 216) }) }}>
+          <MoreHorizontal size={15} />More{foldedCount ? <span className="count">{foldedCount}</span> : null}
+        </button>
+        {more && (
+          <div className="mnav-pop" style={{ left: more.left }} onMouseLeave={() => setMore(null)} onClick={() => setMore(null)}>
+            {nav.filter(([id]) => folded.includes(id)).map(([id, label, Icon, count]) => (
+              <a key={id} href={`#${id}`} className={active === id ? 'on' : ''}><Icon size={15} />{label}{count ? <span className="count">{count}</span> : null}</a>
+            ))}
+          </div>
+        )}
       </nav>
       <aside className={`side${menu ? ' open' : ''}`} onClick={(e) => e.target.closest('a') && setMenu(false)}>
         <div className="brand"><img src={logo} alt="Craneworx" /><button className="hdr-btn" onClick={() => setMenu(false)} aria-label="Close menu"><X size={20} /></button></div>
