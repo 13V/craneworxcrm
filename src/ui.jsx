@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, CheckCircle2, AlertTriangle, ShieldAlert, Info } from 'lucide-react'
 import { expiryState, statusMeta, initials } from './logic.js'
+import { supa } from './supa.js'
 
 export function PageHead({ title, sub, children, crumb, eyebrow, badge }) {
   return (
@@ -171,4 +172,16 @@ export function SignaturePad({ onChange }) {
   )
 }
 
-export function Toast() { return null }
+// Site photos stored against a job. Shows thumbnails that open full size.
+export function Photos({ paths, className = 'photo-grid' }) {
+  const [urls, setUrls] = useState([])
+  const key = (paths || []).join('|')
+  useEffect(() => {
+    let live = true
+    if (!key) { setUrls([]); return }
+    supa.storage.from('job-photos').createSignedUrls(key.split('|'), 3600).then(({ data }) => { if (live) setUrls((data || []).filter((d) => d.signedUrl).map((d) => d.signedUrl)) })
+    return () => { live = false }
+  }, [key])
+  if (!urls.length) return null
+  return <div className={className}>{urls.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Site photo" loading="lazy" /></a>)}</div>
+}

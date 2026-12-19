@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Receipt, CheckCircle2, Send, FileText, Clock, Camera, RefreshCw, Mail, Check } from 'lucide-react'
 import logo from '../assets/logo.webp'
-import { useStore } from '../store.jsx'
-import { TODAY, company, rateCard, priorBalances, ymd } from '../data.js'
+import { useStore, sendResult } from '../store.jsx'
+import { invoiceEmail, reminderEmail, statementEmail } from '../emails.js'
+import { TODAY, company, rateCard, ymd } from '../data.js'
 import { money, fmtDay, time12, parseDay, daysUntil, docketHours, priceDocket } from '../logic.js'
 import { PageHead, Card, Stat, Badge, Alert, Modal, Seg, Empty } from '../ui.jsx'
 import './Billing.css'
@@ -21,6 +22,21 @@ function dueFor(terms = '', issued = TODAY) {
 
 const accountsOf = (c) => c?.contacts.find((x) => /account/i.test(x.role)) || c?.contacts[0]
 
+// An invoice with its lines and totals frozen from the signed dockets, so later
+// rate changes never alter what was billed.
+function buildInvoice(s, g, issued = TODAY) {
+  const c = s.customer[g.customerId]
+  const jobs = g.jobIds.map((id) => {
+    const j = s.job[id]; const p = priceDocket(j, s.asset[j.assetId])
+    return { id: j.id, title: j.title, address: j.address, date: j.date, po: j.po || '',
+      docket: { start: j.docket.start, finish: j.docket.finish, signedBy: j.docket.signedBy },
+      lines: p.lines.map((l) => ({ label: l.label, qty: l.qty, unit: l.unit, rate: l.rate, amount: l.amount, note: l.note || '' })),
+      subtotal: p.subtotal, gst: p.gst, total: p.total }
+  })
+  const subtotal = jobs.reduce((t, j) => t + j.subtotal, 0), gst = jobs.reduce((t, j) => t + j.gst, 0)
+  return { customerId: g.customerId, jobIds: g.jobIds, issued, due: dueFor(c?.terms, issued), terms: c?.terms || '', jobs, subtotal, gst, total: subtotal + gst }
+}
+
 export default function Billing() {
   const s = useStore()
   const [tab, setTab] = useState('ready')
@@ -28,10 +44,12 @@ export default function Billing() {
   const [preview, setPreview] = useState(null) // { groups: [{ customerId, jobIds }] }
   const [reminder, setReminder] = useState(null)
   const [statement, setStatement] = useState(null)
+  const [view, setView] = useState(null)
+  const [busy, setBusy] = useState(false)
 
   const priced = (j) => priceDocket(j, s.asset[j.assetId])
   const jobTotal = (id) => { const j = s.job[id]; return j?.docket ? priced(j).total : 0 }
-  const invAmount = (inv) => inv.jobIds.reduce((t, id) => t + jobTotal(id), 0)
+  const invAmount = (inv) => inv.total ?? inv.jobIds.reduce((t, id) => t + jobTotal(id), 0)
   const invStatus = (inv) => (inv.status !== 'paid' && daysUntil(inv.due) < 0 ? 'overdue' : inv.status)
 
   const ready = s.jobs.filter((j) => j.status === 'completed' && j.docket).sort((a, b) => a.date.localeCompare(b.date))
@@ -42,23 +60,19 @@ export default function Billing() {
     const month = TODAY.slice(0, 7)
     const thisMonth = s.invoices.filter((i) => i.issued.slice(0, 7) === month)
     const overdueInv = s.invoices.filter((i) => invStatus(i) === 'overdue')
-    const overduePrior = priorBalances.filter((p) => daysUntil(p.due) < 0)
     const gaps = []
     s.invoices.forEach((inv) => inv.jobIds.forEach((id) => { const d = s.job[id]?.docket?.signedAt; if (d) gaps.push(Math.max(0, daysBetween(d.slice(0, 10), inv.issued))) }))
     return {
       monthCount: thisMonth.length, monthValue: thisMonth.reduce((t, i) => t + invAmount(i), 0),
-      overdueCount: overdueInv.length + overduePrior.length,
-      overdueValue: overdueInv.reduce((t, i) => t + invAmount(i), 0) + overduePrior.reduce((t, p) => t + p.amount, 0),
+      overdueCount: overdueInv.length,
+      overdueValue: overdueInv.reduce((t, i) => t + invAmount(i), 0),
       avgDays: gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0,
     }
   }, [s.invoices, s.jobs, s.assets]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Debtors: unpaid invoices plus balances carried over from before.
+  // Debtors: unpaid invoices by how late they are.
   const debtors = useMemo(() => {
-    const open = [
-      ...s.invoices.filter((i) => i.status !== 'paid').map((i) => ({ id: i.id, customerId: i.customerId, amount: invAmount(i), issued: i.issued, due: i.due })),
-      ...priorBalances.filter((p) => p.status !== 'paid').map((p) => ({ ...p, prior: true })),
-    ]
+    const open = s.invoices.filter((i) => i.status !== 'paid').map((i) => ({ id: i.id, customerId: i.customerId, amount: invAmount(i), issued: i.issued, due: i.due }))
     const by = {}
     open.forEach((o) => {
       const late = -daysUntil(o.due)
@@ -79,18 +93,47 @@ export default function Billing() {
     return Object.entries(g).map(([customerId, jobIds]) => ({ customerId, jobIds }))
   }
 
-  const create = () => {
-    let seq = s.seq.invoice
-    const made = preview.groups.map((g) => {
-      const id = `INV-${seq++}`
+  const xeroOn = !!s.xero?.connected
+  // Email an invoice to the customer's accounts contact. Resolves to the message to show.
+  const emailInvoice = async (inv) => {
+    const c = s.customer[inv.customerId], acc = accountsOf(c)
+    const m = invoiceEmail({ inv, customer: c, contact: acc, from: s.me.name })
+    const r = await s.sendEmail(acc?.email || '', m.subject, m, inv.id)
+    if (r.ok) s.updateInvoice(inv.id, { emailedOn: TODAY, emailedTo: acc.email }, `Invoice ${inv.id} emailed to ${acc.email}`)
+    return { ok: r.ok, text: sendResult(r, 'Email', acc?.name || c?.name) }
+  }
+  const pushXero = async (inv) => {
+    const r = await s.xeroCall('push', { invoiceId: inv.id })
+    if (r.ok) await s.reload()
+    return { ok: r.ok, text: r.ok ? `${inv.id} sent to Xero` : `${inv.id} not sent to Xero: ${r.error}` }
+  }
+  const act = async (fn) => { if (busy) return; setBusy(true); try { const r = await fn(); s.notify(r.text, r.ok ? 'ok' : 'err') } finally { setBusy(false) } }
+
+  const create = async () => {
+    if (busy) return
+    setBusy(true)
+    const made = [], notes = []
+    for (const g of preview.groups) {
       const c = s.customer[g.customerId]
-      s.addInvoice({ customerId: g.customerId, jobIds: g.jobIds, issued: TODAY, due: dueFor(c.terms), status: 'sent', xero: true },
-        `Invoice ${id} created for ${c.name} (${g.jobIds.join(', ')}) and synced to Xero`)
-      return id
-    })
-    s.notify(made.length === 1 ? `Invoice ${made[0]} created and synced to Xero (demo)` : `${made.length} invoices created (${made[0]} to ${made[made.length - 1]}) and synced to Xero (demo)`)
+      const id = await s.addInvoice({ ...buildInvoice(s, g), status: 'sent', xero: false }, (n) => `Invoice ${n} created for ${c.name} (${g.jobIds.join(', ')})`)
+      if (!id) break
+      made.push(id)
+      const inv = { ...buildInvoice(s, g), id }
+      if (s.links?.email) { const r = await emailInvoice(inv); if (!r.ok) notes.push(r.text) }
+      if (xeroOn) { const r = await pushXero(inv); if (!r.ok) notes.push(r.text) }
+    }
+    setBusy(false)
+    if (!made.length) return
+    const base = made.length === 1 ? `Invoice ${made[0]} created` : `${made.length} invoices created (${made[0]} to ${made[made.length - 1]})`
+    const sent = [s.links?.email && 'emailed', xeroOn && 'sent to Xero'].filter(Boolean).join(' and ')
+    s.notify(notes.length ? `${base}. ${notes.join('. ')}` : sent ? `${base}, ${sent}` : base, notes.length ? 'err' : 'ok')
     setPreview(null); setSel([]); setTab('invoices')
   }
+  const syncPayments = () => act(async () => {
+    const r = await s.xeroCall('sync')
+    if (r.ok) await s.reload()
+    return { ok: r.ok, text: r.ok ? (r.paid?.length ? `Marked paid from Xero: ${r.paid.join(', ')}` : 'Xero checked. No new payments') : `Xero sync failed: ${r.error}` }
+  })
 
   const customersReady = [...new Set(ready.map((j) => j.customerId))]
 
@@ -164,12 +207,12 @@ export default function Billing() {
                     const amt = invAmount(inv)
                     return (
                       <tr key={inv.id}>
-                        <td><div className="bill-strong">{inv.id}</div><div className="small muted">{c?.name}</div></td>
+                        <td><button className="link bill-strong" onClick={() => setView(inv)}>{inv.id}</button><div className="small muted">{c?.name}</div></td>
                         <td className="sub">{inv.jobIds.map((id, i) => <span key={id}>{i ? ', ' : ''}<a href={`#job-${id}`}>{id}</a></span>)}</td>
                         <td className="sub"><span className="only-phone">Issued </span>{fmtDay(inv.issued)}</td>
                         <td className="sub"><span className="only-phone">Due </span>{fmtDay(inv.due)}{st !== 'paid' && <span className={daysUntil(inv.due) < 0 ? 'bill-late' : 'muted'}>, {daysUntil(inv.due) < 0 ? `${-daysUntil(inv.due)}d late` : `in ${daysUntil(inv.due)}d`}</span>}</td>
-                        <td className="sub"><InvBadge st={st} />{inv.reminded && <span className="small muted"> Reminded {fmtDay(inv.reminded)}</span>}</td>
-                        <td className="sub">{inv.xero ? <span className="bill-xero"><Check size={14} />Synced</span> : <span className="muted">Not synced</span>}</td>
+                        <td className="sub"><InvBadge st={st} />{inv.emailedOn ? <span className="small muted"> Emailed {fmtDay(inv.emailedOn)}</span> : st !== 'paid' && <span className="small bill-late"> Not emailed</span>}{inv.reminded && <span className="small muted"> Reminded {fmtDay(inv.reminded)}</span>}</td>
+                        <td className="sub">{inv.xero ? <span className="bill-xero"><Check size={14} />Synced</span> : xeroOn && inv.jobs ? <button className="btn sm ghost" disabled={busy} onClick={() => act(() => pushXero(inv))}>Send to Xero</button> : <span className="muted">Not synced</span>}</td>
                         <td className="r num bill-strong">{money(amt, true)}</td>
                         <td className="sub bill-acts">
                           {st !== 'paid' ? (
@@ -235,13 +278,20 @@ export default function Billing() {
             <div className="card-body bill-rules-foot"><a href="#settings">Change rates and rules in settings →</a></div>
           </Card>
           <Card pad className="bill-xero-card hide-phone">
-            <div className="row nowrap"><RefreshCw size={18} /><b>Xero connected</b><Badge tone="green">Demo</Badge></div>
-            <p className="small muted">Invoices, customers and payments sync both ways. When a customer pays in Xero the job here is marked paid. Demo: no data leaves this page.</p>
+            {xeroOn ? <>
+              <div className="row nowrap"><RefreshCw size={18} /><b>Xero connected</b><Badge tone="green">{s.xero.org || 'Connected'}</Badge></div>
+              <p className="small muted">New invoices go to Xero as approved sales invoices. When a customer pays in Xero, check for payments and the invoice and its jobs are marked paid here.</p>
+              <button className="btn sm" disabled={busy} onClick={syncPayments}><RefreshCw size={14} />Check Xero for payments</button>
+            </> : <>
+              <div className="row nowrap"><RefreshCw size={18} /><b>Xero not connected</b></div>
+              <p className="small muted">Invoices stay here only. Connect Xero in <a href="#settings">Settings</a> to send them across and pull payments back.</p>
+            </>}
           </Card>
         </div>
       </div>
 
-      {preview && <InvoicePreview groups={preview.groups} onClose={() => setPreview(null)} onConfirm={create} />}
+      {preview && <InvoicePreview groups={preview.groups} busy={busy} xeroOn={xeroOn} onClose={() => setPreview(null)} onConfirm={create} />}
+      {view && <InvoiceView inv={s.invoices.find((i) => i.id === view.id) || view} busy={busy} onEmail={(inv) => act(() => emailInvoice(inv))} onClose={() => setView(null)} />}
       {reminder && <ReminderModal inv={reminder} amount={invAmount(reminder)} onClose={() => setReminder(null)} />}
       {statement && <StatementModal row={statement} onClose={() => setStatement(null)} />}
     </div>
@@ -317,66 +367,83 @@ function Lines({ p, compact }) {
   )
 }
 
-function InvoicePreview({ groups, onClose, onConfirm }) {
+function InvoicePreview({ groups, busy, xeroOn, onClose, onConfirm }) {
   const s = useStore()
   const many = groups.length > 1
-  const totalAll = groups.reduce((t, g) => t + g.jobIds.reduce((u, id) => u + priceDocket(s.job[id], s.asset[s.job[id].assetId]).total, 0), 0)
+  const built = groups.map((g, i) => ({ ...buildInvoice(s, g), id: `INV-${s.seq.invoice + i}` }))
+  const totalAll = built.reduce((t, b) => t + b.total, 0)
+  const noEmail = built.filter((b) => !accountsOf(s.customer[b.customerId])?.email).map((b) => s.customer[b.customerId]?.name)
   return (
     <Modal wide title={many ? `Create ${groups.length} invoices` : 'Invoice preview'} onClose={onClose}
       foot={<>
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" onClick={onConfirm}><Send size={16} />{many ? `Create ${groups.length} invoices` : 'Create invoice'}</button>
+        <button className="btn primary" disabled={busy} onClick={onConfirm}><Send size={16} />{busy ? 'Creating…' : many ? `Create ${groups.length} invoices` : 'Create invoice'}</button>
       </>}>
-      {many && <Alert tone="blue">One invoice per customer, {money(totalAll, true)} inc GST in total. Each is emailed to the customer's accounts contact and synced to Xero (demo: nothing is sent).</Alert>}
-      {groups.map((g, i) => <InvoiceDoc key={g.customerId} g={g} no={`INV-${s.seq.invoice + i}`} />)}
+      <Alert tone={s.links?.email ? 'blue' : 'amber'}>
+        {many ? `One invoice per customer, ${money(totalAll, true)} inc GST in total. ` : ''}
+        {s.links?.email ? 'Each invoice is emailed to the customer’s accounts contact as soon as it’s created' : 'Email isn’t connected yet, so the invoice is saved here but not sent to the customer'}
+        {xeroOn ? ' and goes to Xero as an approved sales invoice.' : '. Xero isn’t connected, so it isn’t sent there.'}
+        {s.links?.email && noEmail.length > 0 && <> <b>No email address on file for {noEmail.join(', ')}.</b></>}
+      </Alert>
+      {built.map((b) => <InvoiceDoc key={b.customerId} inv={b} />)}
     </Modal>
   )
 }
 
-function InvoiceDoc({ g, no }) {
+function InvoiceView({ inv, busy, onEmail, onClose }) {
   const s = useStore()
-  const c = s.customer[g.customerId]
+  const acc = accountsOf(s.customer[inv.customerId])
+  return (
+    <Modal wide title={`Invoice ${inv.id}`} onClose={onClose}
+      foot={<>
+        <button className="btn" onClick={() => window.print()}>Print</button>
+        {inv.jobs && <button className="btn primary" disabled={busy || !s.links?.email || !acc?.email} onClick={() => onEmail(inv)}><Mail size={16} />{inv.emailedOn ? 'Email again' : 'Email to customer'}</button>}
+      </>}>
+      {!s.links?.email && <Alert tone="amber">Email isn’t connected yet. Set it up in <a href="#settings">Settings</a> to send invoices from here.</Alert>}
+      {inv.jobs ? <InvoiceDoc inv={inv} /> : <Alert tone="amber">This invoice has no saved lines.</Alert>}
+    </Modal>
+  )
+}
+
+function InvoiceDoc({ inv }) {
+  const s = useStore()
+  const c = s.customer[inv.customerId]
   const acc = accountsOf(c)
-  const jobs = g.jobIds.map((id) => s.job[id])
-  const priced = jobs.map((j) => ({ j, p: priceDocket(j, s.asset[j.assetId]) }))
-  const subtotal = priced.reduce((t, x) => t + x.p.subtotal, 0)
-  const gst = priced.reduce((t, x) => t + x.p.gst, 0)
-  const due = dueFor(c.terms)
-  const pos = [...new Set(jobs.map((j) => j.po).filter(Boolean))]
+  const pos = [...new Set(inv.jobs.map((j) => j.po).filter(Boolean))]
   return (
     <div className="bill-doc">
       <div className="bill-doc-band">
         <img src={logo} alt="Craneworx" />
-        <div className="bill-doc-co">{company.yard}<br />{company.phone}, {company.email}<br />ABN 00 000 000 000 (sample)</div>
+        <div className="bill-doc-co">{company.yard}<br />{company.phone}, {company.email}{company.abn && <><br />ABN {company.abn}</>}</div>
       </div>
       <div className="bill-doc-meta">
         <div>
           <div className="display bill-doc-title">Tax invoice</div>
           <div className="small muted">Bill to</div>
-          <div className="bill-strong">{c.name}</div>
+          <div className="bill-strong">{c?.name}</div>
           <div className="small">{acc?.name}{acc?.email ? `, ${acc.email}` : ''}</div>
         </div>
         <dl className="kv bill-doc-kv">
-          <dt>Invoice no.</dt><dd className="num">{no}</dd>
-          <dt>Issued</dt><dd>{longDate(TODAY)}</dd>
-          <dt>Due</dt><dd>{longDate(due)}</dd>
-          <dt>Terms</dt><dd>{c.terms}</dd>
+          <dt>Invoice no.</dt><dd className="num">{inv.id}</dd>
+          <dt>Issued</dt><dd>{longDate(inv.issued)}</dd>
+          <dt>Due</dt><dd>{longDate(inv.due)}</dd>
+          <dt>Terms</dt><dd>{inv.terms || c?.terms}</dd>
           <dt>PO</dt><dd>{pos.length ? pos.join(', ') : 'Not supplied'}</dd>
         </dl>
       </div>
-      {priced.map(({ j, p }) => (
+      {inv.jobs.map((j) => (
         <div key={j.id} className="bill-doc-job">
           <div className="bill-doc-job-h"><FileText size={14} />{j.id}, {j.title}, {j.address}, {fmtDay(j.date)}{j.po ? `, PO ${j.po}` : ''}</div>
           <div className="small muted bill-doc-dk"><Clock size={12} /> Docket {time12(j.docket.start)}–{time12(j.docket.finish)}, signed by {j.docket.signedBy}</div>
-          <Lines p={p} compact />
+          <Lines p={j} compact />
         </div>
       ))}
       <div className="bill-totals bill-doc-totals">
-        <div><span>Subtotal (ex GST)</span><span className="num">{money(subtotal, true)}</span></div>
-        <div><span>GST 10%</span><span className="num">{money(gst, true)}</span></div>
-        <div className="bill-total"><span>Total due {fmtDay(due)}</span><span className="num">{money(subtotal + gst, true)}</span></div>
+        <div><span>Subtotal (ex GST)</span><span className="num">{money(inv.subtotal, true)}</span></div>
+        <div><span>GST 10%</span><span className="num">{money(inv.gst, true)}</span></div>
+        <div className="bill-total"><span>Total due {fmtDay(inv.due)}</span><span className="num">{money(inv.total, true)}</span></div>
       </div>
-      <p className="small muted bill-doc-foot">Pay by EFT, quoting {no}. Signed dockets and site photos are attached to the emailed copy.</p>
+      <p className="small muted bill-doc-foot">Pay by EFT{company.bank ? ` to ${company.bank}` : ''}, quoting {inv.id}.</p>
     </div>
   )
 }
@@ -386,22 +453,27 @@ function ReminderModal({ inv, amount, onClose }) {
   const c = s.customer[inv.customerId]
   const acc = accountsOf(c)
   const late = -daysUntil(inv.due)
-  const send = () => {
-    s.updateInvoice(inv.id, { reminded: TODAY }, `Payment reminder for ${inv.id} sent to ${acc?.email}`)
-    s.notify(`Reminder sent to ${acc?.name} (demo: nothing was sent)`)
-    onClose()
+  const [busy, setBusy] = useState(false)
+  const m = reminderEmail({ inv, amount, contact: acc, late, from: s.me.name })
+  const send = async () => {
+    setBusy(true)
+    const r = await s.sendEmail(acc?.email || '', m.subject, m, inv.id)
+    setBusy(false)
+    if (r.ok) s.updateInvoice(inv.id, { reminded: TODAY }, `Payment reminder for ${inv.id} sent to ${acc.email}`)
+    s.notify(sendResult(r, 'Email', acc?.name || c?.name), r.ok ? 'ok' : 'err')
+    if (r.ok) onClose()
   }
   return (
     <Modal title={`Payment reminder for ${inv.id}`} onClose={onClose}
-      foot={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={send}><Send size={16} />Send reminder</button></>}>
-      <dl className="kv"><dt>To</dt><dd>{acc?.email}</dd><dt>Subject</dt><dd>{late > 0 ? 'Overdue' : 'Upcoming'} invoice {inv.id} from Craneworx</dd></dl>
+      foot={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !s.links?.email || !acc?.email} onClick={send}><Send size={16} />{busy ? 'Sending…' : 'Send reminder'}</button></>}>
+      <dl className="kv"><dt>To</dt><dd>{acc?.email || <span className="bill-late">No email address for this customer</span>}</dd><dt>Subject</dt><dd>{m.subject}</dd></dl>
       <div className="bill-email">
         <p>Hi {acc?.name?.split(' ')[0]},</p>
-        <p>A friendly reminder that invoice {inv.id} for {money(amount, true)} inc GST {late > 0 ? `was due on ${longDate(inv.due)} and is now ${late} day${late === 1 ? '' : 's'} overdue` : `is due on ${longDate(inv.due)}`}. A copy is attached with the signed dockets.</p>
+        <p>{m.body}</p>
         <p>If it's already been paid, thanks and please ignore this email.</p>
-        <p>Daniel Lockwood<br />Craneworx, {company.phone}</p>
+        <p>{s.me.name}<br />Craneworx, {company.phone}</p>
       </div>
-      <p className="small muted">Demo: nothing is sent. In the live system this goes from your Craneworx email address.</p>
+      {!s.links?.email && <Alert tone="amber">Email isn’t connected yet. Set it up in <a href="#settings">Settings</a> to send reminders.</Alert>}
     </Modal>
   )
 }
@@ -410,19 +482,25 @@ function StatementModal({ row, onClose }) {
   const s = useStore()
   const c = s.customer[row.customerId]
   const acc = accountsOf(c)
-  const send = () => {
-    s.log(`Statement sent to ${c.name} (${acc?.email}), ${money(row.total, true)} owing`)
-    s.notify(`Statement sent to ${acc?.name} (demo: nothing was sent)`)
-    onClose()
+  const [busy, setBusy] = useState(false)
+  const items = [...row.items].sort((a, b) => a.due.localeCompare(b.due))
+  const send = async () => {
+    setBusy(true)
+    const m = statementEmail({ customer: c, contact: acc, items, total: row.total, asAt: TODAY, from: s.me.name })
+    const r = await s.sendEmail(acc?.email || '', m.subject, m, c.id)
+    setBusy(false)
+    if (r.ok) s.log(`Statement sent to ${c.name} (${acc.email}), ${money(row.total, true)} owing`)
+    s.notify(sendResult(r, 'Email', acc?.name || c.name), r.ok ? 'ok' : 'err')
+    if (r.ok) onClose()
   }
   return (
     <Modal title={`Statement for ${c.name}`} onClose={onClose}
-      foot={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={send}><Mail size={16} />Send statement</button></>}>
-      <dl className="kv"><dt>To</dt><dd>{acc?.email}</dd><dt>As at</dt><dd>{longDate(TODAY)}</dd></dl>
+      foot={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !s.links?.email || !acc?.email} onClick={send}><Mail size={16} />{busy ? 'Sending…' : 'Send statement'}</button></>}>
+      <dl className="kv"><dt>To</dt><dd>{acc?.email || <span className="bill-late">No email address for this customer</span>}</dd><dt>As at</dt><dd>{longDate(TODAY)}</dd></dl>
       <table className="tbl-stack">
         <thead><tr><th>Invoice</th><th>Issued</th><th>Due</th><th className="r">Amount</th></tr></thead>
         <tbody>
-          {[...row.items].sort((a, b) => a.due.localeCompare(b.due)).map((o) => (
+          {items.map((o) => (
             <tr key={o.id}>
               <td className="bill-strong">{o.id}</td>
               <td className="sub">Issued {fmtDay(o.issued)}</td>
@@ -433,7 +511,7 @@ function StatementModal({ row, onClose }) {
         </tbody>
       </table>
       <div className="bill-totals"><div className="bill-total"><span>Balance owing</span><span className="num">{money(row.total, true)}</span></div></div>
-      <p className="small muted">Demo: nothing is sent.</p>
+      {!s.links?.email && <Alert tone="amber">Email isn’t connected yet. Set it up in <a href="#settings">Settings</a> to send statements.</Alert>}
     </Modal>
   )
 }

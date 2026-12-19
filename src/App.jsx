@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { LayoutDashboard, CalendarRange, Inbox, Briefcase, Users, Truck, HardHat, ShieldCheck, Receipt, Clock, Smartphone, Search, Menu, Settings as Cog, RotateCcw, MoreHorizontal, Bell, Plus, X, ChevronDown } from 'lucide-react'
+import { LayoutDashboard, CalendarRange, Inbox, Briefcase, Users, Truck, HardHat, ShieldCheck, Receipt, Clock, Smartphone, Search, Menu, Settings as Cog, MoreHorizontal, Bell, Plus, X, ChevronDown, LogOut, KeyRound } from 'lucide-react'
 import logo from './assets/logo.webp'
 import { useStore, useRoute, go } from './store.jsx'
 import { expiryState } from './logic.js'
-import { Avatar } from './ui.jsx'
+import { Avatar, Modal, Field } from './ui.jsx'
+import { supa } from './supa.js'
 import Today from './screens/Today.jsx'
 import Board from './screens/Board.jsx'
 import Enquiries from './screens/Enquiries.jsx'
@@ -31,6 +32,8 @@ export default function App() {
   const [q, setQ] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [bell, setBell] = useState(false)
+  const [meOpen, setMeOpen] = useState(false)
+  const [pwOpen, setPwOpen] = useState(false)
 
   const counts = useMemo(() => {
     const newEnq = s.enquiries.filter((e) => e.status === 'new').length
@@ -54,7 +57,7 @@ export default function App() {
     return r.slice(0, 10)
   }, [q, s])
 
-  if (page === 'operator') return <Operator param={param} />
+  if (page === 'operator' || !s.office) return <Operator param={page === 'operator' ? param : null} />
 
   const Screen = screens[page] || Today
   const active = parent[page] || (screens[page] ? page : 'today')
@@ -70,7 +73,6 @@ export default function App() {
 
   return (
     <div className="shell">
-      <div className="demo-strip"><b>Demo:</b> sample data for Craneworx, made by Lumen. Nothing here sends texts, emails or invoices. <button onClick={s.reset} className="demo-reset"><RotateCcw size={11} /> Reset</button></div>
       <header className="hdr">
         <button className="hdr-btn only-phone" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={20} /></button>
         <a href="#today" className="hdr-logo"><img src={logo} alt="Craneworx crane hire service" /></a>
@@ -88,12 +90,23 @@ export default function App() {
           {bell && (
             <div className="hdr-pop" onMouseLeave={() => setBell(false)}>
               <div className="hdr-pop-h">Recent activity</div>
-              {recent.map((x, i) => <div key={i} className="hdr-pop-i"><div>{x.text}</div><span>{x.at.slice(11, 16) ? `${x.at.slice(5, 10).split('-').reverse().join('/')} ${x.at.slice(11, 16)}` : ''}</span></div>)}
+              {recent.map((x, i) => <div key={i} className="hdr-pop-i"><div>{x.text}</div><span>{x.at.slice(11, 16) ? `${x.at.slice(5, 10).split('-').reverse().join('/')} ${x.at.slice(11, 16)}` : ''}{x.by ? `, ${x.by}` : ''}</span></div>)}
             </div>
           )}
         </div>
         <a className={`hdr-btn hide-phone${active === 'settings' ? ' on' : ''}`} href="#settings" title="Rate card and settings" aria-label="Settings"><Cog size={18} /></a>
-        <div className="hdr-me hide-phone"><Avatar name="Daniel Lockwood" o /><div>Daniel Lockwood<small>Craneworx, Wingfield</small></div><ChevronDown size={14} /></div>
+        <div className="hdr-pop-wrap hide-phone">
+          <button className="hdr-me" onClick={() => setMeOpen((v) => !v)} aria-expanded={meOpen}><Avatar name={s.me.name} o /><div>{s.me.name}<small>Craneworx, Wingfield</small></div><ChevronDown size={14} /></button>
+          {meOpen && (
+            <div className="hdr-pop me-pop" onMouseLeave={() => setMeOpen(false)}>
+              <div className="hdr-pop-h">{s.me.email}</div>
+              <div className="me-pop-body">
+                <button className="btn sm ghost" onClick={() => { setMeOpen(false); setPwOpen(true) }}><KeyRound size={15} />Change password</button>
+                <button className="btn sm ghost" onClick={s.signOut}><LogOut size={15} />Sign out</button>
+              </div>
+            </div>
+          )}
+        </div>
       </header>
       <nav className="mnav" aria-label="Main">
         {nav.map(([id, label, Icon, count]) => (
@@ -114,7 +127,9 @@ export default function App() {
         <a href="#operator" className="nav-a"><Smartphone size={17} />Operator app</a>
         <div className="foot">
           <a href="#settings" className={`nav-a${active === 'settings' ? ' on' : ''}`}><Cog size={17} />Rate card & settings</a>
-          <div className="me"><Avatar name="Daniel Lockwood" o /><div>Daniel Lockwood<small>Bookings and dispatch</small></div></div>
+          <div className="me"><Avatar name={s.me.name} o /><div>{s.me.name}<small>{s.me.email}</small></div></div>
+          <button className="nav-a" onClick={() => setPwOpen(true)}><KeyRound size={17} />Change password</button>
+          <button className="nav-a" onClick={s.signOut}><LogOut size={17} />Sign out</button>
         </div>
       </aside>
       <main className="content"><Screen param={param} page={page} /></main>
@@ -124,7 +139,27 @@ export default function App() {
         ))}
         <a href="#more" onClick={(e) => { e.preventDefault(); setMenu(true) }}><MoreHorizontal size={21} />More</a>
       </nav>
-      {s.toast && <div className="toast" role="status">{s.toast.text}</div>}
+      {s.toast && <div className={`toast${s.toast.tone === 'err' ? ' err' : ''}`} role="status">{s.toast.text}</div>}
+      {pwOpen && <PasswordModal onClose={() => setPwOpen(false)} />}
     </div>
+  )
+}
+
+export function PasswordModal({ onClose }) {
+  const s = useStore()
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    setBusy(true)
+    const { error } = await supa.auth.updateUser({ password: pw })
+    setBusy(false)
+    if (error) { s.notify(error.message, 'err'); return }
+    s.notify('Password changed'); onClose()
+  }
+  return (
+    <Modal title="Change password" onClose={onClose}
+      foot={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || pw.length < 8} onClick={save}>Save password</button></>}>
+      <Field label="New password (8 characters or more)"><input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+    </Modal>
   )
 }

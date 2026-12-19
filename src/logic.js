@@ -34,10 +34,10 @@ export function expiryState(date, soon = 30) {
 // Loading for a job start: weekday daytime 0, after hours / Saturday +25%, Sunday +50%.
 export function loadingFor(date, start = '07:00') {
   const dow = parseDay(date).getDay()
-  if (dow === 0) return { pct: rateCard.sunday, label: 'Sunday / public holiday +50%' }
-  if (dow === 6) return { pct: rateCard.afterHours, label: 'Saturday +25%' }
+  if (dow === 0) return { pct: rateCard.sunday, label: `Sunday / public holiday +${rateCard.sunday}%` }
+  if (dow === 6) return { pct: rateCard.afterHours, label: `Saturday +${rateCard.afterHours}%` }
   const m = toMin(start)
-  if (m < 360 || m >= 1080) return { pct: rateCard.afterHours, label: 'After hours +25%' }
+  if (m < 360 || m >= 1080) return { pct: rateCard.afterHours, label: `After hours +${rateCard.afterHours}%` }
   return { pct: 0, label: 'Ordinary hours' }
 }
 
@@ -87,7 +87,7 @@ export function checkAllocation({ job, asset, operator, dogman, jobs }) {
     const rego = expiryState(asset.regoExpiry)
     if (rego.state === 'expired') blocks.push(`${asset.name}: registration expired`)
     if (asset.craneSafe) { const cs = expiryState(asset.craneSafe, 14); if (cs.state !== 'ok') warnings.push(`${asset.name}: CraneSafe ${cs.label.toLowerCase()}`) }
-    if (asset.hours >= asset.nextService - 20) warnings.push(`${asset.name}: service due in ${Math.max(0, asset.nextService - asset.hours)} hours`)
+    if (asset.nextService && asset.hours >= asset.nextService - 20) warnings.push(`${asset.name}: service due in ${Math.max(0, asset.nextService - asset.hours)} hours`)
     if (job.load?.weight && asset.kind === 'crane' && job.load.weight / 1000 > asset.tonnes * 0.5)
       warnings.push(`Load is ${(job.load.weight / 1000).toFixed(1)}t at ${job.load.radius}m. Check the ${asset.tonnes}t chart and lift plan`)
     const clash = jobs.find((j) => j.id !== job.id && j.assetId === asset.id && j.date === job.date && overlaps(j, job))
@@ -129,7 +129,7 @@ export function overlaps(a, b) {
   return as < be && bs < ae
 }
 
-// Rough Mobile Crane Hiring Award split for a shift. Demo only, check against the award.
+// Rough Mobile Crane Hiring Award split for a shift. A guide for payroll, check against the award.
 export function awardSplit(date, start, hours) {
   const dow = parseDay(date).getDay()
   if (dow === 0) return { ord: 0, ot15: 0, ot20: hours }

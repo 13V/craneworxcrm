@@ -372,3 +372,23 @@ th.sort.on .sort-ic { color: var(--link); letter-spacing: 0 }
   .board-strip { margin: 0 -10px; padding-left: 10px; padding-right: 10px }
   .enq-pipe { margin: 0 -10px; padding: 0 10px 6px; scroll-padding: 0 10px }
 }
+
+/* Sign in, first-time setup and loading */
+.splash { min-height: 100dvh; display: grid; place-items: center; padding: 24px; color: var(--muted); text-align: center }
+.auth { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: var(--bg) }
+.auth-card { width: min(400px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 28px 24px; display: grid; gap: 16px }
+.auth-card h1 { font-size: 20px; margin: 0 }
+.auth-logo { height: 44px; width: auto; justify-self: start }
+.auth-form { display: grid; gap: 14px }
+.auth-note { font-size: 13px; color: var(--muted); margin: 0 }
+.auth-err { font-size: 14px; color: var(--red, #b42318); margin: 0 }
+.hdr-me { cursor: pointer; border-width: 0 0 0 1px; background: none; font-family: inherit; text-align: left }
+button.nav-a { width: 100%; border: 0; background: none; cursor: pointer; font-family: inherit; text-align: left }
+.hdr-pop.me-pop { width: 240px; right: 0 }
+.me-pop .btn { width: 100%; justify-content: flex-start }
+.me-pop-body { display: grid; gap: 8px; padding: 10px 12px 12px }
+.toast.err { background: var(--red, #b42318); color: #fff }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.form-grid .full { grid-column: 1 / -1 }
+@media (max-width: 560px) { .form-grid { grid-template-columns: 1fr } }
+.link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px }

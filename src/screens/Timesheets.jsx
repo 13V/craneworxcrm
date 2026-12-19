@@ -7,10 +7,9 @@ import { PageHead, Card, Badge, Avatar, Modal, Seg, Alert, Stat } from '../ui.js
 import { weekOf } from './Fleet.jsx'
 import './Timesheets.css'
 
-// Mobile Crane Hiring Award 2020 allowances used for the demo (weekly / per occasion).
+// Mobile Crane Hiring Award allowances (weekly / per occasion). Review these when the award rates change each July.
 const ALLOW = { industry: 63.79, meal: 19.74, fares: 22.41, mealAfter: 9.5 }
 const DONE = ['completed', 'invoiced', 'paid']
-const approved = {} // week start -> true, kept for this session
 
 const fmtH = (n) => (Math.round(n * 100) / 100).toLocaleString('en-AU', { maximumFractionDigits: 2 })
 const dash = (n) => (n ? fmtH(n) : '–')
@@ -47,19 +46,29 @@ export default function Timesheets() {
   const [openTs, setOpenTs] = useState({})
   const [offset, setOffset] = useState(0)
   const [exporting, setExporting] = useState(false)
-  const [, bump] = useState(0)
   const week = useMemo(() => weekOf(offset), [offset])
   const sheets = useMemo(() => s.crew.map((p) => buildSheet(p, s.jobs, week)), [s.crew, s.jobs, week])
   const working = sheets.filter((x) => x.days.length)
   const idle = sheets.filter((x) => !x.days.length)
   const crew = ['hours', 'ord', 'ot15', 'ot20', 'allow', 'estHours'].reduce((o, k) => ({ ...o, [k]: working.reduce((t, x) => t + x.tot[k], 0) }), {})
-  const isApproved = approved[week[0]]
+  const approvedWeeks = s.settings.approvedWeeks || {}
+  const isApproved = approvedWeeks[week[0]]
   const range = `${fmtDay(week[0], { day: 'numeric', month: 'short' })} to ${fmtDay(week[6], { day: 'numeric', month: 'short' })}`
 
   const approve = () => {
-    approved[week[0]] = true; bump((n) => n + 1)
-    s.log(`Timesheets approved for the week of ${range}`)
+    s.saveSetting('approvedWeeks', { ...approvedWeeks, [week[0]]: { by: s.me.name, on: TODAY } }, `Timesheets approved for the week of ${range}`)
     s.notify(`Week of ${range} approved`)
+  }
+  // A spreadsheet file the bookkeeper can key or import into payroll.
+  const download = () => {
+    const rows = [['Week starting', 'Crew member', 'Role', 'Ordinary hrs', 'Time and a half hrs', 'Double time hrs', 'Total hrs', 'Industry allowance', 'Meal allowance', 'Fares allowance', 'Estimated hrs not yet on a docket']]
+    working.forEach(({ person: p, tot }) => rows.push([week[0], p.name, p.role, tot.ord, tot.ot15, tot.ot20, tot.hours, tot.industry, tot.meal, tot.fares, tot.estHours].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))))
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `craneworx-timesheets-${week[0]}.csv`; a.click()
+    URL.revokeObjectURL(a.href)
+    s.log(`Timesheets for the week of ${range} downloaded for payroll`)
+    setExporting(false)
   }
 
   return (
@@ -76,7 +85,7 @@ export default function Timesheets() {
       </div>
 
       <div className="ts-actions">
-        {isApproved ? <Badge tone="green"><CheckCircle2 size={13} />Week approved</Badge> : <span className="small muted">{working.length} crew with shifts this week</span>}
+        {isApproved ? <Badge tone="green"><CheckCircle2 size={13} />Approved by {isApproved.by}</Badge> : <span className="small muted">{working.length} crew with shifts this week</span>}
         <div className="row">
           <button className="btn" onClick={approve} disabled={isApproved}><CheckCircle2 size={16} />{isApproved ? 'Approved' : 'Approve week'}</button>
           <button className="btn primary" onClick={() => setExporting(true)}><Send size={16} />Export to payroll</button>
@@ -131,13 +140,13 @@ export default function Timesheets() {
       </div>
 
       <div style={{ marginTop: 16 }}>
-        <Alert tone="amber">Award rules simplified for the demo (Mobile Crane Hiring Award 2020). Check before paying. Weekdays: first 7.6 hours ordinary, next 2 at time and a half, then double time. Saturday: first 2 at time and a half, then double. Sunday: double time. Hours include travel to and from the yard.</Alert>
+        <Alert tone="amber">These are simplified Mobile Crane Hiring Award rules and the allowance amounts are fixed figures, not a payroll calculation. Check them against the current award before paying. Weekdays: first 7.6 hours ordinary, next 2 at time and a half, then double time. Saturday: first 2 at time and a half, then double. Sunday: double time. Hours include travel to and from the yard.</Alert>
       </div>
 
       {exporting && (
         <Modal title="Export to payroll" onClose={() => setExporting(false)}
-          foot={<button className="btn primary" onClick={() => { setExporting(false); s.notify('Demo: nothing was sent to payroll') }}>Done</button>}>
-          <Alert tone="blue">Demo: in the real system this goes to Xero Payroll or KeyPay.</Alert>
+          foot={<><button className="btn" onClick={() => setExporting(false)}>Close</button><button className="btn primary" disabled={!working.length} onClick={download}><Send size={16} />Download spreadsheet</button></>}>
+          <Alert tone="blue">This downloads the week as a spreadsheet (CSV) to key or import into your payroll. There is no direct payroll connection yet.</Alert>
           <div className="small muted">Week of {range}, {working.length} crew{isApproved ? ', approved' : ', not approved yet'}</div>
           <table className="tbl-stack">
             <thead><tr><th>Crew</th><th className="r">Ord</th><th className="r">×1.5</th><th className="r">×2</th><th className="r">Allowances</th></tr></thead>

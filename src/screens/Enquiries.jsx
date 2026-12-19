@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Phone, Globe, FileText, Send, CheckCircle2, XCircle, Save, ArrowRight, Settings as Cog, Plus, Clock } from 'lucide-react'
 import logo from '../assets/logo.webp'
-import { useStore, go } from '../store.jsx'
+import { useStore, go, sendResult } from '../store.jsx'
+import { quoteEmail } from '../emails.js'
 import { company, rateCard, day, TODAY } from '../data.js'
 import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate } from '../logic.js'
 import { PageHead, Card, Stat, Badge, Alert, Modal, Field, Seg, Empty } from '../ui.jsx'
@@ -13,8 +14,10 @@ const qCols = [['draft', 'Draft'], ['sent', 'Sent'], ['accepted', 'Accepted'], [
 const tel = (p = '') => 'tel:' + p.replace(/\s/g, '')
 
 export function quotePrice(s, q) {
-  return priceEstimate({ asset: s.asset[q.assetId], estHours: Number(q.estHours) || 0, travel: Number(q.travel) || 0, dogman: !!q.dogman,
+  const est = priceEstimate({ asset: s.asset[q.assetId], estHours: Number(q.estHours) || 0, travel: Number(q.travel) || 0, dogman: !!q.dogman,
     pilot: !!q.pilot, permitsCost: Number(q.permitsCost) || 0, date: q.date || TODAY, start: q.start || '07:00' })
+  // Once a quote has gone out, its total stays what the customer was sent, even if rates change later.
+  return q.sentTotal != null && q.status && q.status !== 'draft' ? { ...est, total: q.sentTotal } : est
 }
 
 const ageLabel = (d) => { const n = -daysUntil(d); return n <= 0 ? 'Created today' : n === 1 ? 'Created yesterday' : `Created ${n} days ago` }
@@ -53,7 +56,7 @@ function WebEnquiries() {
   const mark = (e, status, msg) => { s.updateEnquiry(e.id, { status }); s.log(`${e.id} from ${e.name} marked ${status}`); s.notify(msg) }
   return (
     <div className="stack">
-      <Alert tone="blue"><b>Straight from the Your lift form on your website.</b> Every enquiry sent from craneworx.net.au drops in here with the same fields the form collects, so nothing gets lost in an inbox.</Alert>
+      {s.links && !s.links.website && <Alert tone="amber"><b>The website form isn’t linked yet.</b> Once it is, every enquiry sent from craneworx.net.au drops in here as well as being emailed to the yard.</Alert>}
       <div className="grid g4">
         <Stat k="New" v={count('new')} d="Not contacted yet" hot={count('new') > 0} />
         <Stat k="Contacted" v={count('contacted')} d="Waiting on details" />
@@ -83,8 +86,11 @@ function WebEnquiries() {
                 <a className="enq-phone" href={tel(e.phone)}><Phone size={16} />{e.phone}</a>
                 <dl className="kv">
                   <dt>Service</dt><dd>{e.service}</dd>
-                  <dt>Lift type</dt><dd>{e.liftType}</dd>
-                  <dt>Where</dt><dd className="enq-where">{e.where}</dd>
+                  {e.liftType && <><dt>Lift type</dt><dd>{e.liftType}</dd></>}
+                  {e.weight && <><dt>Weight</dt><dd>{e.weight}</dd></>}
+                  {e.access && <><dt>Access</dt><dd>{e.access}</dd></>}
+                  {e.where && <><dt>Details</dt><dd className="enq-where">{e.where}</dd></>}
+                  {e.email && <><dt>Email</dt><dd className="enq-where"><a href={`mailto:${e.email}`}>{e.email}</a></dd></>}
                 </dl>
                 <div className="enq-actions">
                   {e.status === 'new' && <button className="btn" onClick={() => mark(e, 'contacted', `${e.name} marked as contacted`)}><Phone size={15} />Mark contacted</button>}
@@ -148,20 +154,22 @@ function QuotePipeline() {
 /* ---------------- Quote builder ---------------- */
 
 const blankForm = () => ({
-  customerId: '', newName: '', newPhone: '', contact: '', title: '', address: '', date: day(3), start: '07:00',
-  assetId: 'A2', estHours: 4, travel: 1, dogman: false, pilot: false, permitsCost: 0, loadDesc: '', weight: '', radius: '', notes: '', enquiryId: null,
+  customerId: '', newName: '', newPhone: '', newEmail: '', contact: '', title: '', address: '', date: day(3), start: '07:00',
+  assetId: '', estHours: 4, travel: 1, dogman: false, pilot: false, permitsCost: 0, loadDesc: '', weight: '', radius: '', notes: '', enquiryId: null,
 })
 
 function initForm(s, param) {
   const f = blankForm()
+  const pick = (test) => (s.assets.find(test) || s.assets[0])?.id || ''
+  f.assetId = pick((a) => a.kind === 'crane')
   if (param.startsWith('from-')) {
     const e = s.enquiries.find((x) => x.id === param.slice(5))
     if (e) {
       const match = s.customers.find((c) => e.company && c.name.toLowerCase() === e.company.toLowerCase())
       Object.assign(f, {
-        customerId: match ? match.id : 'new', newName: e.company || e.name, newPhone: e.phone, contact: e.name,
-        title: `${e.liftType} lift`, loadDesc: e.liftType, notes: e.where, enquiryId: e.id,
-        assetId: e.service === 'Transport' ? 'A6' : /container|machinery/i.test(e.liftType) ? 'A3' : 'A2',
+        customerId: match ? match.id : 'new', newName: e.company || e.name, newPhone: e.phone, newEmail: e.email || '', contact: e.name,
+        title: e.liftType ? `${e.liftType} lift` : e.service || '', loadDesc: [e.liftType, e.weight].filter(Boolean).join(', '), notes: e.where, enquiryId: e.id,
+        assetId: /transport/i.test(e.service || '') ? pick((a) => a.kind === 'truck') : f.assetId,
       })
     }
     return { f, quote: null }
@@ -189,6 +197,8 @@ function QuoteBuilder({ param }) {
   const [f, setF] = useState(init.f)
   const [quoteId, setQuoteId] = useState(init.quote?.id || null)
   const [sendOpen, setSendOpen] = useState(false)
+  const [sendTo, setSendTo] = useState({ sms: false, phone: '', email: false, address: '' })
+  const [busy, setBusy] = useState(false)
   const [allocJob, setAllocJob] = useState(null)
   const quote = s.quotes.find((q) => q.id === quoteId)
   const status = quote?.status || 'draft'
@@ -212,22 +222,23 @@ function QuoteBuilder({ param }) {
   const custName = f.customerId === 'new' ? f.newName || 'New customer' : cust?.name || 'Choose a customer'
   const contact = cust?.contacts.find((c) => c.name === f.contact) || cust?.contacts[0]
   const contactPhone = f.customerId === 'new' ? f.newPhone : contact?.phone
+  const contactEmail = f.customerId === 'new' ? f.newEmail : contact?.email
   const asset = s.asset[f.assetId]
   const price = quotePrice(s, f)
   const displayId = quoteId || `Q-${s.seq.quote}`
   const valid = fmtDay(day(rateCard.quoteValidDays), { day: 'numeric', month: 'long', year: 'numeric' })
   const canSave = (f.customerId && (f.customerId !== 'new' || f.newName.trim())) && f.title.trim() && asset
 
-  // Writes the quote (and a new customer if needed). Returns the quote id.
-  const persist = (patch = {}, msg) => {
+  // Writes the quote (and a new customer if needed). Resolves to the ids, or null if saving failed.
+  const persist = async (patch = {}, msg) => {
     let customerId = f.customerId
     if (customerId === 'new') {
-      const predicted = `C${s.customers.length + 1}`
-      customerId = s.addCustomer({
+      customerId = await s.addCustomer({
         name: f.newName.trim(), type: f.newName === f.contact ? 'Private' : 'New customer', terms: 'Pay on completion', creditLimit: 0, since: TODAY.slice(0, 4),
-        contacts: [{ name: f.contact || f.newName, role: 'Contact', phone: f.newPhone, email: '' }],
+        contacts: [{ name: f.contact || f.newName, role: 'Contact', phone: f.newPhone, email: f.newEmail.trim() }],
         sites: f.address ? [{ address: f.address, notes: '' }] : [], notes: f.enquiryId ? `Came in through the website (${f.enquiryId}).` : 'Added from a quote.',
-      }) || predicted
+      })
+      if (!customerId) return null
       setF((x) => ({ ...x, customerId }))
     }
     const data = {
@@ -238,8 +249,8 @@ function QuoteBuilder({ param }) {
     let id = quoteId
     if (id) s.updateQuote(id, data, msg)
     else {
-      const predicted = `Q-${s.seq.quote}`
-      id = s.addQuote({ status: 'draft', created: TODAY, ...data }) || predicted
+      id = await s.addQuote({ status: 'draft', created: TODAY, ...data })
+      if (!id) return null
       setQuoteId(id)
       if (msg) s.log(msg.replace('this quote', id))
     }
@@ -247,25 +258,44 @@ function QuoteBuilder({ param }) {
     return { id, customerId, data }
   }
 
-  const saveDraft = () => { const { id } = persist({}, null); s.notify(`${id} saved as a draft`); if (!quoteId) go('quote', id) }
-  const send = () => { const { id } = persist({ status: 'sent', sentOn: TODAY }, `Quote ${quoteId || 'this quote'} sent to ${custName}`); setSendOpen(true); s.notify(`${id} marked as sent`) }
-  const lose = () => { const { id } = persist({ status: 'lost' }, `Quote ${quoteId || 'this quote'} marked lost`); s.notify(`${id} marked as lost`) }
-  const accept = () => {
-    const predictedJob = `J-${s.seq.job}`
-    const { id, customerId, data } = persist({ status: 'accepted' })
+  const guard = (fn) => async () => { if (busy) return; setBusy(true); try { await fn() } finally { setBusy(false) } }
+  const saveDraft = guard(async () => { const r = await persist({}, null); if (!r) return; s.notify(`${r.id} saved as a draft`); if (!quoteId) go('quote', r.id) })
+  const lose = guard(async () => { const r = await persist({ status: 'lost' }, `Quote ${quoteId || 'this quote'} marked lost`); if (r) s.notify(`${r.id} marked as lost`) })
+  const openSend = () => { setSendTo({ sms: !!contactPhone, phone: contactPhone || '', email: !!contactEmail, address: contactEmail || '' }); setSendOpen(true) }
+  // Saves the quote with the price frozen at what the customer is sent, then texts and emails it.
+  const send = guard(async () => {
+    const r = await persist({ status: 'sent', sentOn: TODAY, sentTotal: price.total }, `Quote ${quoteId || 'this quote'} sent to ${custName}`)
+    if (!r) return
+    const who = f.contact || custName
+    const out = []
+    if (sendTo.sms) out.push(sendResult(await s.sendSms(sendTo.phone, smsFor(r.id), r.id), 'Text', who))
+    if (sendTo.email) {
+      const m = quoteEmail({ id: r.id, contact: who, f, price, valid, terms: cust?.terms, from: s.me.name })
+      out.push(sendResult(await s.sendEmail(sendTo.address, m.subject, m, r.id), 'Email', who))
+    }
+    s.notify(out.length ? out.join('. ') : `${r.id} marked as sent`, out.some((x) => /not sent/.test(x)) ? 'err' : 'ok')
+    setSendOpen(false)
+    if (!quoteId) go('quote', r.id)
+  })
+  const accept = guard(async () => {
+    const r = await persist({ status: 'accepted' })
+    if (!r) return
+    const { id, customerId, data } = r
     const parts = (f.address || '').split(',').map((x) => x.trim()).filter(Boolean)
     const job = {
       customerId, contact: data.contact, title: data.title, address: data.address, suburb: parts[parts.length - 1] || 'Adelaide',
       date: data.date, start: data.start, estHours: Math.max(1, data.estHours), travel: data.travel, assetId: data.assetId, operatorId: null, dogmanId: null,
       status: 'booked', po: '', load: data.load, liftPlan: 'Level 1', swms: false, permits: [], quoteId: id, siteNotes: data.notes,
     }
-    const jobId = s.addJob(job, `${id} accepted, booked as ${predictedJob}`) || predictedJob
+    const jobId = await s.addJob(job, (n) => `${id} accepted, booked as ${n}`)
+    if (!jobId) return
     s.updateQuote(id, { jobId })
     s.notify(`${id} accepted. ${jobId} created, now allocate a crane and crew`)
     setAllocJob({ ...job, id: jobId })
-  }
+  })
 
-  const msgText = `Hi ${(f.contact || custName).split(' ')[0]}, here is your Craneworx quote ${displayId} for "${f.title || 'your lift'}" on ${fmtLong(f.date)} at ${time12(f.start)}: ${money(price.total, true)} inc GST. The quote is valid until ${valid}. Reply YES to lock in the date, or call Daniel on ${company.phone}. Thanks, Craneworx`
+  const smsFor = (id) => `Hi ${(f.contact || custName).split(' ')[0]}, your Craneworx quote ${id} for "${f.title || 'your lift'}" on ${fmtLong(f.date)} at ${time12(f.start)} is ${money(price.total, true)} inc GST, valid until ${valid}. To lock in the date call or text us on ${company.phone}. Thanks, Craneworx`
+  const msgText = smsFor(displayId)
 
   if (missingQuote) return (
     <>
@@ -294,10 +324,13 @@ function QuoteBuilder({ param }) {
                 </select>
               </Field>
               {f.customerId === 'new' && (
-                <div className="grid g2">
-                  <Field label="Customer or company name"><input className="input" value={f.newName} onChange={set('newName')} placeholder="e.g. Feretti Builders" /></Field>
-                  <Field label="Phone"><input className="input" type="tel" value={f.newPhone} onChange={set('newPhone')} placeholder="04xx xxx xxx" /></Field>
-                </div>
+                <>
+                  <Field label="Customer or company name"><input className="input" value={f.newName} onChange={set('newName')} /></Field>
+                  <div className="grid g2">
+                    <Field label="Phone"><input className="input" type="tel" value={f.newPhone} onChange={set('newPhone')} placeholder="04xx xxx xxx" /></Field>
+                    <Field label="Email"><input className="input" type="email" value={f.newEmail} onChange={set('newEmail')} /></Field>
+                  </div>
+                </>
               )}
               <Field label="Contact">
                 {cust ? (
@@ -360,10 +393,10 @@ function QuoteBuilder({ param }) {
           </Card>
 
           <div className="enq-btns">
-            <button className="btn" disabled={!canSave} onClick={saveDraft}><Save size={16} />Save draft</button>
-            <button className="btn primary" disabled={!canSave} onClick={send}><Send size={16} />{status === 'sent' ? 'Send again' : 'Send to customer'}</button>
-            <button className="btn dark" disabled={!canSave || status === 'accepted'} onClick={accept}><CheckCircle2 size={16} />Mark accepted</button>
-            <button className="btn ghost danger" disabled={!canSave || status === 'lost'} onClick={lose}><XCircle size={16} />Mark lost</button>
+            <button className="btn" disabled={!canSave || busy} onClick={saveDraft}><Save size={16} />Save draft</button>
+            <button className="btn primary" disabled={!canSave || busy} onClick={openSend}><Send size={16} />{status === 'sent' ? 'Send again' : 'Send to customer'}</button>
+            <button className="btn dark" disabled={!canSave || busy || status === 'accepted'} onClick={accept}><CheckCircle2 size={16} />Mark accepted</button>
+            <button className="btn ghost danger" disabled={!canSave || busy || status === 'lost'} onClick={lose}><XCircle size={16} />Mark lost</button>
           </div>
           {!canSave && <div className="small muted">Choose a customer, add a job title and pick a crane to save or send.</div>}
         </div>
@@ -375,12 +408,19 @@ function QuoteBuilder({ param }) {
       </div>
 
       {sendOpen && (
-        <Modal title={`Quote ${displayId} sent`} onClose={() => setSendOpen(false)}
-          foot={<button className="btn primary" onClick={() => setSendOpen(false)}>Done</button>}>
-          <Alert tone="amber"><b>Demo: nothing was sent.</b> In the real system this goes out by text and email with the PDF attached.</Alert>
-          <div className="small muted">Text message to {f.contact || custName}{contactPhone ? `, ${contactPhone}` : ''}</div>
-          <div className="enq-sms">{msgText}</div>
-          <div className="small muted">Email to {contact?.email || 'the customer'}, subject “Craneworx quote {displayId}: {f.title}”, Quote {displayId}.pdf attached</div>
+        <Modal title={`Send quote ${displayId}`} onClose={() => setSendOpen(false)}
+          foot={<><button className="btn" onClick={() => setSendOpen(false)}>Cancel</button><button className="btn primary" disabled={busy} onClick={send}><Send size={16} />{busy ? 'Sending…' : sendTo.sms || sendTo.email ? 'Send now' : 'Mark as sent'}</button></>}>
+          {!s.links?.sms && !s.links?.email && <Alert tone="amber"><b>Texts and email aren’t connected yet.</b> The quote will be saved as sent, but nothing goes to the customer until they’re set up in <a href="#settings">Settings</a>.</Alert>}
+          <label className="check"><input type="checkbox" checked={sendTo.sms} onChange={(e) => setSendTo((x) => ({ ...x, sms: e.target.checked }))} />Text it to {f.contact || custName}{!s.links?.sms && ' (SMS not connected)'}</label>
+          {sendTo.sms && <>
+            <Field label="Mobile"><input className="input" type="tel" value={sendTo.phone} onChange={(e) => setSendTo((x) => ({ ...x, phone: e.target.value }))} /></Field>
+            <div className="enq-sms">{msgText}</div>
+          </>}
+          <label className="check"><input type="checkbox" checked={sendTo.email} onChange={(e) => setSendTo((x) => ({ ...x, email: e.target.checked }))} />Email the full quote{!s.links?.email && ' (email not connected)'}</label>
+          {sendTo.email && <>
+            <Field label="Email address"><input className="input" type="email" value={sendTo.address} onChange={(e) => setSendTo((x) => ({ ...x, address: e.target.value }))} /></Field>
+            <div className="small muted">Subject “Craneworx quote {displayId}: {f.title}”. The email carries every line of the quote shown in the preview, and replies come to {company.email}.</div>
+          </>}
         </Modal>
       )}
       {allocJob && <Allocate job={allocJob} title="Allocate crane and crew" onClose={() => { setAllocJob(null); go('job', allocJob.id) }} />}
@@ -426,7 +466,7 @@ function QuoteDoc({ id, custName, contact, phone, f, asset, price, valid, terms 
           ))}
         </tbody>
       </table>
-      {price.loading?.pct > 0 && <div className="enq-doc-note">Rates include {price.loading.label.toLowerCase()} loading for the start time.</div>}
+      {price.loading?.pct > 0 && <div className="enq-doc-note">Rates include the {price.loading.label.replace('After', 'after')} loading for the start time.</div>}
       <div className="enq-doc-totals num">
         <div><span>Subtotal</span><span>{money(price.subtotal, true)}</span></div>
         <div><span>GST 10%</span><span>{money(price.gst, true)}</span></div>

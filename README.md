@@ -1,22 +1,37 @@
 # Craneworx Yard
 
-A demo CRM for Craneworx crane hire (Wingfield, Adelaide), built by Lumen. All jobs, customers, crew and figures are sample data.
+The live CRM for Craneworx crane hire (Wingfield, Adelaide), built by Lumen. Office staff run enquiries, quotes, the dispatch board, jobs, dockets, invoices, fleet, crew and compliance; operators sign in on their phone and see only their own jobs.
+
+Live at https://craneworxcrm.vercel.app (Vercel project `craneworxcrm`, deployed from this repo's source).
 
 ## What's here
 
-- **Root (`src/`, `index.html`, `package.json`)**: the main CRM app, simPRO-style design. React + Vite, no backend; data lives in the browser.
-  Screens: Today, dispatch board, enquiries and quotes, jobs, customers, fleet, crew and tickets, compliance, dockets and invoices, timesheets, settings, and the operator phone app.
-- **`versions/astryx/`**: the alternative version built on Meta's Astryx design system (source only).
-- **`preview/craneworx-yard-demo.html`**: the whole demo as one file that opens straight from disk.
-- **`research/`**: crane hire operations, compliance and market research behind the build.
-- **`video/`**: launch videos (`craneworx-yard-launch.mp4` is the latest cut, `craneworx-agent-launch.mp4` the first), posters, the screen captures and `render_craneworx.py`, which renders the video.
+- **`src/`, `index.html`**: the app. React + Vite. `src/supa.js` is the connection to the database, `src/store.jsx` loads and saves records and keeps screens in step in real time, `src/Auth.jsx` is sign-in and first-time setup.
+- **`supabase/migrations/`**: the database (Supabase project `craneworx`, Sydney). Records, logins, access rules, numbering and the private photo store.
+- **`supabase/functions/api/`**: server function for first-time setup, logins, website enquiry intake, and sending texts and emails.
+- **`supabase/functions/xero/`**: server function for the Xero connection (send invoices across, pull payments back).
+- **`versions/astryx/`, `preview/`, `research/`, `video/`**: the earlier demo material. Not part of the live app.
+
+## Access
+
+- **Office** logins see everything. **Crew** logins open the phone app and can only read and update jobs they are on.
+- The first office login is made on the setup screen with a one-time setup code. Everyone else is added in Settings → Logins, where the office also resets passwords.
+
+## Connections
+
+Keys live in Supabase → Edge Functions → Secrets, never in this repo. Anything without keys shows as "Not connected" in Settings and sends nothing.
+
+| Connection | Secrets |
+| --- | --- |
+| Email (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` |
+| SMS (Twilio or ClickSend) | `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN`, or `CLICKSEND_USERNAME` + `CLICKSEND_API_KEY`; plus `SMS_FROM` |
+| Xero | `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`; redirect URI `https://zgycuxfpiphybgoabrrl.supabase.co/functions/v1/xero` |
+| Website enquiries | The website's `api/enquiry.js` posts here with `CRM_ENQUIRY_URL` and `CRM_ENQUIRY_SECRET` set on the website's Vercel project |
 
 ## Run it
 
 ```bash
 npm install
-npm run dev      # local dev server
+npm run dev      # local dev server, talks to the live database
 npm run build    # static site in dist/
 ```
-
-The build is a static site, so it deploys to Vercel as a Vite project with no settings.

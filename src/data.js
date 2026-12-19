@@ -1,18 +1,41 @@
-// Sample data for the Craneworx Yard demo. Every customer, job, crew member
-// (other than Nick and Daniel), rate and registration below is made up.
-// Dates are relative to the day the demo is opened, so it always looks current.
+// Shared constants for Craneworx Yard. Records (jobs, customers, crew, fleet)
+// live in the database; this file only holds reference lists and the settings
+// defaults that the database overrides on load.
 
 export const pad = (n) => String(n).padStart(2, '0')
 export const ymd = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`
 export const day = (offset = 0) => { const t = new Date(); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() + offset); return ymd(t) }
 export const TODAY = day(0)
 
+// Company details and the rate card are edited in Settings. These two objects
+// are updated in place when settings load, so every screen reads the live values.
 export const company = {
   name: 'Craneworx',
   yard: '11–15 Millers Road, Wingfield SA 5013',
   phone: '0430 041 135',
   email: 'daniel@craneworx.net.au',
   serviceArea: 'Adelaide, Angle Vale, Gawler and the Barossa',
+  abn: '',
+  bank: '',
+  xeroSalesAccount: '200',
+}
+
+export const rateCard = {
+  minHours: 4,
+  dogman: 105,
+  rigger: 110,
+  trafficController: 95,
+  pilotVehicle: 110,
+  afterHours: 0.25, // weekday before 6am / after 6pm, and Saturday
+  sunday: 0.5, // Sunday and public holidays
+  cancellation: 'Full minimum charge if cancelled within 24 hours of start',
+  quoteValidDays: 14,
+  gst: 0.1,
+}
+
+export function applySettings(settings) {
+  if (settings.company) Object.assign(company, settings.company)
+  if (settings.rateCard) Object.assign(rateCard, settings.rateCard)
 }
 
 // Licence and ticket types. hrw = high risk work licence (SafeWork SA, 5-year renewal).
@@ -33,293 +56,6 @@ export const ticketTypes = {
   TC: { name: 'Traffic controller', short: 'Traffic' },
 }
 
-export const users = [
-  { id: 'u-daniel', name: 'Daniel Lockwood', role: 'Bookings and dispatch', phone: '0430 041 135' },
-  { id: 'u-nick', name: 'Nick Brown', role: 'Operations', phone: '0433 222 290' },
-]
-
-// Fleet. needs = licences the operator must hold. rate = wet hire $/hr ex GST.
-export const assets = [
-  { id: 'A1', code: 'F20', name: 'Franna AT-20', kind: 'crane', type: 'Pick and carry', tonnes: 20, color: '#ed6d0f',
-    rego: 'S 520 FRN', regoExpiry: day(140), plantReg: 'SA-IR 18-20431', plantRegExpiry: day(610),
-    annual: day(-120), annualDue: day(245), craneSafe: day(118), major10: '2031-03', hours: 9812, nextService: 9900,
-    status: 'available', needs: ['CN'], rate: 230, year: 2014, notes: 'The original yard crane line. Tag lines and spreader bar kept on board.' },
-  { id: 'A2', code: 'F25', name: 'Franna MAC 25', kind: 'crane', type: 'Pick and carry', tonnes: 25, color: '#ed6d0f',
-    rego: 'S 525 FRN', regoExpiry: day(52), plantReg: 'SA-IR 19-22870', plantRegExpiry: day(980),
-    annual: day(-300), annualDue: day(65), craneSafe: day(22), major10: '2029-06', hours: 7240, nextService: 7250,
-    status: 'available', needs: ['CN'], rate: 250, year: 2017, notes: 'Service due in 10 hours. CraneSafe falls due this month.' },
-  { id: 'A3', code: 'F25S', name: 'Franna MAC 25 SuperSteel', kind: 'crane', type: 'Pick and carry', tonnes: 25, color: '#ed6d0f',
-    rego: 'S 726 FRN', regoExpiry: day(203), plantReg: 'SA-IR 22-30155', plantRegExpiry: day(1400),
-    annual: day(-40), annualDue: day(325), craneSafe: day(290), major10: '2032-09', hours: 3105, nextService: 3500,
-    status: 'available', needs: ['CN'], rate: 255, year: 2022, notes: '' },
-  { id: 'A4', code: 'F40', name: 'Franna AT-40', kind: 'crane', type: 'Pick and carry', tonnes: 40, color: '#ed6d0f',
-    rego: 'S 840 FRN', regoExpiry: day(88), plantReg: 'SA-IR 23-31602', plantRegExpiry: day(1610),
-    annual: day(-365 - 6), annualDue: day(-6), craneSafe: day(150), major10: '2033-02', hours: 2210, nextService: 2500,
-    status: 'workshop', needs: ['CN'], rate: 320, year: 2023, notes: 'In the workshop. Annual inspection overdue by 6 days, booked for Tuesday.' },
-  { id: 'A5', code: 'T60', name: 'Tadano 60t all-terrain', kind: 'crane', type: 'Slewing', tonnes: 60, color: '#ed6d0f',
-    rego: 'S 160 TAD', regoExpiry: day(31), plantReg: 'SA-IR 16-15077', plantRegExpiry: day(420),
-    annual: day(-200), annualDue: day(165), craneSafe: day(165), major10: '2026-12 (due)', hours: 11870, nextService: 12000,
-    status: 'available', needs: ['C6'], rate: 395, year: 2016, notes: '10-year major inspection due this month. Counterweight trailer needed for full chart.' },
-  { id: 'A6', code: 'HIAB', name: 'Hino flat-top with HIAB', kind: 'truck', type: 'Transport', tonnes: 12, color: '#7b7b70',
-    rego: 'S 311 CWX', regoExpiry: day(260), plantReg: '—', plantRegExpiry: null,
-    annual: day(-90), annualDue: day(275), craneSafe: null, major10: '—', hours: 5480, nextService: 6000,
-    status: 'available', needs: ['CV', 'HR'], rate: 185, year: 2019, notes: '8.5m tray, 12t GVM. Machinery and container moves.' },
-  { id: 'A7', code: 'EWP', name: 'Genie Z-45 boom lift', kind: 'platform', type: 'Work platform', tonnes: 0.23, color: '#7b7b70',
-    rego: 'Trailer S 77 EWP', regoExpiry: day(180), plantReg: '—', plantRegExpiry: null,
-    annual: day(-30), annualDue: day(335), craneSafe: null, major10: '2034', hours: 1490, nextService: 1500,
-    status: 'available', needs: ['WP'], rate: 120, year: 2020, notes: 'Dry or wet hire.' },
-]
-
-export const crew = [
-  { id: 'P1', name: 'Sam Kowalski', role: 'Crane operator', phone: '0491 570 156', level: 'MCE5', start: '2016',
-    tickets: [ { t: 'CN', no: 'HRW 0412 8831', exp: day(410) }, { t: 'C6', no: 'HRW 0412 8831', exp: day(410) },
-      { t: 'DG', no: 'HRW 0412 8831', exp: day(410) }, { t: 'HR', no: 'SA DL 7281 0034', exp: day(900) },
-      { t: 'WC', no: 'WC 22-118372' }, { t: 'FA', no: 'HLTAID011', exp: day(260) } ] },
-  { id: 'P2', name: 'Jess Nguyen', role: 'Crane operator', phone: '0491 570 157', level: 'MCE4', start: '2019',
-    tickets: [ { t: 'CN', no: 'HRW 0521 3390', exp: day(620) }, { t: 'DG', no: 'HRW 0521 3390', exp: day(620) },
-      { t: 'WP', no: 'HRW 0521 3390', exp: day(620) }, { t: 'HR', no: 'SA DL 6610 2215', exp: day(1200) },
-      { t: 'WC', no: 'WC 19-004127' }, { t: 'FA', no: 'HLTAID011', exp: day(45) } ] },
-  { id: 'P3', name: 'Marko Petrovic', role: 'Senior operator', phone: '0491 570 158', level: 'MCE6', start: '2008',
-    tickets: [ { t: 'C6', no: 'HRW 0298 1172', exp: day(190) }, { t: 'C2', no: 'HRW 0298 1172', exp: day(190) },
-      { t: 'CN', no: 'HRW 0298 1172', exp: day(190) }, { t: 'RI', no: 'HRW 0298 1172', exp: day(190) },
-      { t: 'HC', no: 'SA DL 5502 9981', exp: day(700) }, { t: 'WC', no: 'WC 08-771230' }, { t: 'FA', no: 'HLTAID011', exp: day(330) } ] },
-  { id: 'P4', name: 'Tom Harding', role: 'Crane operator', phone: '0491 570 159', level: 'MCE4', start: '2021',
-    tickets: [ { t: 'CN', no: 'HRW 0633 4021', exp: day(12) }, { t: 'DG', no: 'HRW 0633 4021', exp: day(12) },
-      { t: 'HR', no: 'SA DL 8821 3307', exp: day(1500) }, { t: 'WC', no: 'WC 21-339902' }, { t: 'FA', no: 'HLTAID011', exp: day(400) } ] },
-  { id: 'P5', name: 'Ryan Mitchell', role: 'Crane operator', phone: '0491 570 110', level: 'MCE4', start: '2022',
-    tickets: [ { t: 'CN', no: 'HRW 0702 1186', exp: day(-11) }, { t: 'DG', no: 'HRW 0702 1186', exp: day(-11) },
-      { t: 'HR', no: 'SA DL 9013 5546', exp: day(980) }, { t: 'WC', no: 'WC 22-551700' }, { t: 'FA', no: 'HLTAID011', exp: day(190) } ] },
-  { id: 'P6', name: 'Luke Barrett', role: 'Dogman / rigger', phone: '0491 570 313', level: 'MCE3', start: '2020',
-    tickets: [ { t: 'DG', no: 'HRW 0588 2201', exp: day(820) }, { t: 'RB', no: 'HRW 0588 2201', exp: day(820) },
-      { t: 'TC', no: 'TC 3301-SA', exp: day(25) }, { t: 'WC', no: 'WC 20-090815' }, { t: 'FA', no: 'HLTAID011', exp: day(-20) } ] },
-  { id: 'P7', name: 'Ben O’Connor', role: 'Truck driver / HIAB', phone: '0491 570 737', level: 'MCE3', start: '2018',
-    tickets: [ { t: 'CV', no: 'HRW 0477 6512', exp: day(500) }, { t: 'HC', no: 'SA DL 4412 7781', exp: day(1100) },
-      { t: 'DG', no: 'HRW 0477 6512', exp: day(500) }, { t: 'WC', no: 'WC 18-200341' }, { t: 'FA', no: 'HLTAID011', exp: day(150) } ] },
-  { id: 'P8', name: 'Aidan Clarke', role: 'Dogman / rigger', phone: '0491 571 266', level: 'MCE3', start: '2023',
-    tickets: [ { t: 'DG', no: 'HRW 0790 0442', exp: day(1300) }, { t: 'RI', no: 'HRW 0790 0442', exp: day(1300) },
-      { t: 'WP', no: 'HRW 0790 0442', exp: day(1300) }, { t: 'WC', no: 'WC 23-410022' }, { t: 'FA', no: 'HLTAID011', exp: day(600) } ] },
-]
-
-export const customers = [
-  { id: 'C1', name: 'Torrens Steel Fabrications', type: 'Steel fabricator', terms: '30 days EOM', creditLimit: 25000, since: '2015',
-    contacts: [ { name: 'Jake Morello', role: 'Workshop manager', phone: '0491 571 491', email: 'jake@torrenssteel.example' },
-      { name: 'Linda Morello', role: 'Accounts', phone: '0491 571 804', email: 'accounts@torrenssteel.example' } ],
-    sites: [ { address: '22 Hakkinen Rd, Wingfield', notes: 'Workshop. Enter via the rear gate, overhead powerlines on the street side.' } ],
-    notes: 'Regular. Overhead crane installs and steel deliveries. Always quote PO number on dockets.' },
-  { id: 'C2', name: 'Gulf Pools SA', type: 'Pool builder', terms: '14 days', creditLimit: 15000, since: '2019',
-    contacts: [ { name: 'Renee Walsh', role: 'Installations', phone: '0491 572 549', email: 'renee@gulfpools.example' } ],
-    sites: [], notes: 'Fibreglass pool placements. Most jobs need a crane over the house. Send the lift plan the day before.' },
-  { id: 'C3', name: 'Lonsdale Precision Engineering', type: 'Manufacturer', terms: '30 days EOM', creditLimit: 20000, since: '2017',
-    contacts: [ { name: 'Owen Kasprzak', role: 'Plant manager', phone: '0491 572 665', email: 'owen@lonsdaleprecision.example' } ],
-    sites: [ { address: '9 Sherriffs Rd, Lonsdale', notes: 'Factory floor slab rated for the 25t. Forklift on site.' } ],
-    notes: 'Machinery moves and laser cutter unloads.' },
-  { id: 'C4', name: 'Northgate Electrical Services', type: 'Electrical contractor', terms: '30 days EOM', creditLimit: 30000, since: '2020',
-    contacts: [ { name: 'Priya Raman', role: 'Project manager', phone: '0491 572 983', email: 'priya@northgate-elec.example' } ],
-    sites: [ { address: 'Substation, Port Wakefield Rd, Gepps Cross', notes: 'Site induction required. Exclusion zone around live HV.' } ],
-    notes: 'Transformer change-outs. After-hours work common.' },
-  { id: 'C5', name: 'Seaview Homes', type: 'Builder', terms: '30 days EOM', creditLimit: 40000, since: '2018',
-    contacts: [ { name: 'Callum Reid', role: 'Site supervisor', phone: '0491 573 770', email: 'callum@seaviewhomes.example' },
-      { name: 'Accounts payable', role: 'Accounts', phone: '0491 573 087', email: 'ap@seaviewhomes.example' } ],
-    sites: [ { address: 'Lot 14 Ocean Blvd, Seacliff Park', notes: 'Steep driveway. Set up on the road, council permit needed.' } ],
-    notes: 'Steel beams and roof trusses. Pays slowly, check balance before booking big jobs.' },
-  { id: 'C6', name: 'Barossa Cellar Builds', type: 'Winery contractor', terms: '30 days EOM', creditLimit: 20000, since: '2021',
-    contacts: [ { name: 'Hamish Gray', role: 'Owner', phone: '0491 574 118', email: 'hamish@barossacellar.example' } ],
-    sites: [ { address: 'Stonewell Rd, Tanunda', notes: 'Gravel access, check weather. Tanks placed on concrete pads.' } ],
-    notes: 'Wine tank placements during vintage prep.' },
-  { id: 'C7', name: 'Gawler Machinery Movers', type: 'Machinery relocation', terms: '14 days', creditLimit: 10000, since: '2022',
-    contacts: [ { name: 'Steph Doyle', role: 'Coordinator', phone: '0491 574 632', email: 'steph@gawlermovers.example' } ],
-    sites: [], notes: 'Subcontracts us for lifts and the HIAB.' },
-  { id: 'C8', name: 'Rundle Fitouts', type: 'Commercial fitout', terms: '30 days EOM', creditLimit: 25000, since: '2023',
-    contacts: [ { name: 'Marcus Tan', role: 'Project lead', phone: '0491 575 254', email: 'marcus@rundlefitouts.example' } ],
-    sites: [ { address: '118 Grenfell St, Adelaide', notes: 'CBD. City Works Permit and airport crane check needed. Weekend work only.' } ],
-    notes: 'Rooftop plant (AC units) for CBD fitouts.' },
-  { id: 'C9', name: 'Mawson Lakes Logistics', type: 'Warehouse', terms: '30 days EOM', creditLimit: 15000, since: '2024',
-    contacts: [ { name: 'Dee Harper', role: 'Facilities', phone: '0491 575 789', email: 'dee@mawsonlogistics.example' } ],
-    sites: [ { address: '4 Elder Smith Rd, Mawson Lakes', notes: 'Within 5 km of Parafield Airport: notify 48 hours ahead.' } ],
-    notes: 'Container and racking moves.' },
-  { id: 'C10', name: 'Karen Whitfield', type: 'Private', terms: 'Pay on completion', creditLimit: 0, since: '2026',
-    contacts: [ { name: 'Karen Whitfield', role: 'Homeowner', phone: '0491 576 398', email: 'karen.w@mail.example' } ],
-    sites: [ { address: '7 Kensington Rd, Rose Park', notes: 'Narrow street. Neighbour driveway access agreed.' } ],
-    notes: 'One-off spa placement.' },
-]
-
-// Rate card used by quotes and invoices. All ex GST. Estimates for the demo, to be confirmed by Craneworx.
-export const rateCard = {
-  minHours: 4,
-  dogman: 105,
-  rigger: 110,
-  trafficController: 95,
-  pilotVehicle: 110,
-  afterHours: 0.25, // weekday before 6am / after 6pm, and Saturday
-  sunday: 0.5, // Sunday and public holidays
-  cancellation: 'Full minimum charge if cancelled within 24 hours of start',
-  quoteValidDays: 14,
-  gst: 0.1,
-}
-
-const D = (o) => day(o)
-
-// Jobs. docket is filled in once the operator finishes on site.
-export const jobs = [
-  // Earlier, invoiced and paid
-  { id: 'J-2468', customerId: 'C1', contact: 'Jake Morello', title: 'Overhead crane girder install', address: '22 Hakkinen Rd, Wingfield', suburb: 'Wingfield',
-    date: D(-12), start: '07:00', estHours: 6, travel: 0.5, assetId: 'A3', operatorId: 'P1', dogmanId: 'P6', status: 'paid', po: 'TSF-4471',
-    load: { desc: '2 x 6.2m runway girders', weight: 3800, radius: 9 }, liftPlan: 'Level 2', swms: true, permits: [], invoiceId: 'INV-3318',
-    docket: { start: '07:05', finish: '13:20', breaks: 30, travelOut: 0.25, travelBack: 0.25, signedBy: 'Jake Morello', signedAt: D(-12) + ' 13:22', photos: 3, notes: 'Girders landed and bolted. Customer happy.' } },
-  { id: 'J-2471', customerId: 'C2', contact: 'Renee Walsh', title: 'Fibreglass pool over house', address: '31 Dumfries Ave, Mitchell Park', suburb: 'Mitchell Park',
-    date: D(-9), start: '08:00', estHours: 4, travel: 1, assetId: 'A2', operatorId: 'P2', dogmanId: 'P8', status: 'paid', po: 'GP-1182',
-    load: { desc: '8m x 4m fibreglass pool shell', weight: 1600, radius: 14 }, liftPlan: 'Level 2', swms: true, permits: ['Council road occupancy'], invoiceId: 'INV-3320',
-    docket: { start: '08:10', finish: '11:05', breaks: 0, travelOut: 0.5, travelBack: 0.5, signedBy: 'Renee Walsh', signedAt: D(-9) + ' 11:08', photos: 4, notes: 'Under minimum, 4 hours charged.' } },
-  { id: 'J-2474', customerId: 'C6', contact: 'Hamish Gray', title: 'Wine tank placement x4', address: 'Stonewell Rd, Tanunda', suburb: 'Tanunda',
-    date: D(-8), start: '07:30', estHours: 7, travel: 2.5, assetId: 'A5', operatorId: 'P3', dogmanId: 'P6', status: 'invoiced', po: '',
-    load: { desc: '4 x 20,000L stainless tanks', weight: 2900, radius: 16 }, liftPlan: 'Level 2', swms: true, permits: [], invoiceId: 'INV-3322',
-    docket: { start: '07:20', finish: '15:10', breaks: 30, travelOut: 1.25, travelBack: 1.25, signedBy: 'Hamish Gray', signedAt: D(-8) + ' 15:15', photos: 6, notes: 'One extra tank moved on request (variation, 0.5h).' } },
-  { id: 'J-2477', customerId: 'C5', contact: 'Callum Reid', title: 'Steel beams, second storey', address: 'Lot 14 Ocean Blvd, Seacliff Park', suburb: 'Seacliff Park',
-    date: D(-6), start: '07:00', estHours: 4, travel: 1, assetId: 'A2', operatorId: 'P4', dogmanId: 'P8', status: 'invoiced', po: 'SH-0912',
-    load: { desc: '3 x 310UB steel beams, 7.5m', weight: 1200, radius: 11 }, liftPlan: 'Level 1', swms: true, permits: ['Council road occupancy'], invoiceId: 'INV-3324',
-    docket: { start: '06:55', finish: '12:40', breaks: 20, travelOut: 0.5, travelBack: 0.5, signedBy: 'Callum Reid', signedAt: D(-6) + ' 12:41', photos: 2, notes: 'Standby 40 min waiting for the steel truck.' } },
-  { id: 'J-2479', customerId: 'C3', contact: 'Owen Kasprzak', title: 'Laser cutter unload', address: '9 Sherriffs Rd, Lonsdale', suburb: 'Lonsdale',
-    date: D(-5), start: '09:00', estHours: 4, travel: 1.5, assetId: 'A3', operatorId: 'P1', dogmanId: 'P6', status: 'paid', po: 'LPE-2203',
-    load: { desc: 'Laser cutter bed off a semi', weight: 9800, radius: 6 }, liftPlan: 'Level 2', swms: true, permits: [], invoiceId: 'INV-3326',
-    docket: { start: '09:05', finish: '12:30', breaks: 0, travelOut: 0.75, travelBack: 0.75, signedBy: 'Owen Kasprzak', signedAt: D(-5) + ' 12:33', photos: 5, notes: '' } },
-  // Completed, waiting to be invoiced
-  { id: 'J-2482', customerId: 'C7', contact: 'Steph Doyle', title: 'Lathe relocation', address: '15 Main North Rd, Willaston', suburb: 'Willaston',
-    date: D(-3), start: '07:30', estHours: 5, travel: 1.5, assetId: 'A6', operatorId: 'P7', dogmanId: null, status: 'completed', po: 'GMM-551',
-    load: { desc: 'CNC lathe, 3.2t, tray transport', weight: 3200, radius: 4 }, liftPlan: 'Level 1', swms: true, permits: [],
-    docket: { start: '07:25', finish: '13:45', breaks: 30, travelOut: 0.75, travelBack: 0.75, signedBy: 'Steph Doyle', signedAt: D(-3) + ' 13:47', photos: 3, notes: 'Second pick at Gawler depot added (variation).' } },
-  { id: 'J-2483', customerId: 'C1', contact: 'Jake Morello', title: 'Steel delivery unload', address: '22 Hakkinen Rd, Wingfield', suburb: 'Wingfield',
-    date: D(-2), start: '06:00', estHours: 3, travel: 0.5, assetId: 'A1', operatorId: 'P4', dogmanId: null, status: 'completed', po: 'TSF-4490',
-    load: { desc: 'Steel bundles off a semi', weight: 2400, radius: 7 }, liftPlan: 'Level 1', swms: true, permits: [],
-    docket: { start: '05:55', finish: '09:10', breaks: 0, travelOut: 0.25, travelBack: 0.25, signedBy: 'Jake Morello', signedAt: D(-2) + ' 09:12', photos: 1, notes: 'Started before 6am (after-hours loading for first hour).' } },
-  { id: 'J-2485', customerId: 'C9', contact: 'Dee Harper', title: 'Container off-load and set down', address: '4 Elder Smith Rd, Mawson Lakes', suburb: 'Mawson Lakes',
-    date: D(-1), start: '10:00', estHours: 3, travel: 1, assetId: 'A6', operatorId: 'P7', dogmanId: null, status: 'completed', po: 'MLL-0077',
-    load: { desc: '20ft shipping container', weight: 2300, radius: 3 }, liftPlan: 'Level 1', swms: true, permits: ['Parafield airport notice'],
-    docket: { start: '10:00', finish: '12:15', breaks: 0, travelOut: 0.5, travelBack: 0.5, signedBy: 'Dee Harper', signedAt: D(-1) + ' 12:16', photos: 2, notes: '' } },
-  // Today
-  { id: 'J-2487', customerId: 'C4', contact: 'Priya Raman', title: 'Transformer change-out', address: 'Substation, Port Wakefield Rd, Gepps Cross', suburb: 'Gepps Cross',
-    date: D(0), start: '06:30', estHours: 6, travel: 0.5, assetId: 'A5', operatorId: 'P3', dogmanId: 'P6', status: 'onsite', po: 'NES-7720',
-    load: { desc: '1500kVA transformer out and in', weight: 4700, radius: 12 }, liftPlan: 'Level 3', swms: true, permits: ['HV access permit', 'Site induction'],
-    live: { arrived: '06:40' } },
-  { id: 'J-2488', customerId: 'C2', contact: 'Renee Walsh', title: 'Plunge pool over carport', address: '12 Tusmore Ave, Leabrook', suburb: 'Leabrook',
-    date: D(0), start: '09:00', estHours: 4, travel: 1, assetId: 'A3', operatorId: 'P1', dogmanId: 'P8', status: 'confirmed', po: 'GP-1197',
-    load: { desc: '4.5m plunge pool shell', weight: 950, radius: 13 }, liftPlan: 'Level 2', swms: true, permits: ['Council road occupancy'],
-    siteNotes: 'Set up on Tusmore Ave. Overhead powerline on the north side, spotter needed. Customer: Renee meets you on site.' },
-  { id: 'J-2489', customerId: 'C3', contact: 'Owen Kasprzak', title: 'Press brake shift', address: '9 Sherriffs Rd, Lonsdale', suburb: 'Lonsdale',
-    date: D(0), start: '12:30', estHours: 3, travel: 1.5, assetId: 'A2', operatorId: 'P2', dogmanId: null, status: 'confirmed', po: 'LPE-2241',
-    load: { desc: 'Press brake, 6.8t, 15m move inside factory', weight: 6800, radius: 5 }, liftPlan: 'Level 2', swms: true, permits: [] },
-  // Coming up
-  { id: 'J-2490', customerId: 'C5', contact: 'Callum Reid', title: 'Roof trusses', address: '3 Coast Rd, Hallett Cove', suburb: 'Hallett Cove',
-    date: D(1), start: '07:00', estHours: 4, travel: 1, assetId: 'A2', operatorId: 'P4', dogmanId: 'P8', status: 'confirmed', po: 'SH-0930',
-    load: { desc: 'Truss bundles, 14 lifts', weight: 650, radius: 15 }, liftPlan: 'Level 1', swms: true, permits: [] },
-  { id: 'J-2491', customerId: 'C1', contact: 'Jake Morello', title: 'Mezzanine steel', address: '22 Hakkinen Rd, Wingfield', suburb: 'Wingfield',
-    date: D(1), start: '08:00', estHours: 8, travel: 0.5, assetId: 'A3', operatorId: 'P1', dogmanId: 'P6', status: 'confirmed', po: 'TSF-4502',
-    load: { desc: 'Mezzanine columns and beams', weight: 1900, radius: 10 }, liftPlan: 'Level 2', swms: true, permits: [] },
-  { id: 'J-2492', customerId: 'C9', contact: 'Dee Harper', title: 'Racking delivery', address: '4 Elder Smith Rd, Mawson Lakes', suburb: 'Mawson Lakes',
-    date: D(1), start: '13:00', estHours: 3, travel: 1, assetId: 'A6', operatorId: 'P7', dogmanId: null, status: 'booked', po: '',
-    load: { desc: 'Pallet racking frames', weight: 1100, radius: 4 }, liftPlan: 'Level 1', swms: false, permits: ['Parafield airport notice'] },
-  { id: 'J-2493', customerId: 'C6', contact: 'Hamish Gray', title: 'Crusher and press placement', address: 'Stonewell Rd, Tanunda', suburb: 'Tanunda',
-    date: D(2), start: '07:30', estHours: 6, travel: 2.5, assetId: 'A1', operatorId: 'P2', dogmanId: 'P8', status: 'confirmed', po: '',
-    load: { desc: 'Destemmer crusher and bag press', weight: 2600, radius: 9 }, liftPlan: 'Level 1', swms: true, permits: [] },
-  { id: 'J-2494', customerId: 'C10', contact: 'Karen Whitfield', title: 'Spa over the house', address: '7 Kensington Rd, Rose Park', suburb: 'Rose Park',
-    date: D(2), start: '10:00', estHours: 4, travel: 1, assetId: 'A3', operatorId: 'P1', dogmanId: 'P6', status: 'booked', po: '',
-    load: { desc: '6-seat spa, 2.2m x 2.2m', weight: 480, radius: 16 }, liftPlan: 'Level 2', swms: false, permits: ['Council road occupancy'] },
-  { id: 'J-2495', customerId: 'C4', contact: 'Priya Raman', title: 'Switchboard lift to plant deck', address: 'Substation, Port Wakefield Rd, Gepps Cross', suburb: 'Gepps Cross',
-    date: D(3), start: '19:00', estHours: 4, travel: 0.5, assetId: 'A5', operatorId: 'P3', dogmanId: 'P6', status: 'booked', po: 'NES-7731',
-    load: { desc: 'Main switchboard, night shutdown', weight: 2100, radius: 18 }, liftPlan: 'Level 3', swms: true, permits: ['HV access permit'] },
-  { id: 'J-2496', customerId: 'C7', contact: 'Steph Doyle', title: 'Generator move', address: '40 Murray St, Gawler', suburb: 'Gawler',
-    date: D(3), start: '08:00', estHours: 4, travel: 1.5, assetId: 'A2', operatorId: 'P4', dogmanId: null, status: 'booked', po: 'GMM-560',
-    load: { desc: '250kVA generator', weight: 3500, radius: 8 }, liftPlan: 'Level 1', swms: true, permits: [] },
-  { id: 'J-2497', customerId: 'C8', contact: 'Marcus Tan', title: 'Rooftop AC units', address: '118 Grenfell St, Adelaide', suburb: 'Adelaide CBD',
-    date: D(6), start: '06:00', estHours: 6, travel: 0.75, assetId: 'A5', operatorId: 'P3', dogmanId: 'P8', status: 'booked', po: 'RF-301',
-    load: { desc: '3 x rooftop AC units to level 7', weight: 1350, radius: 24 }, liftPlan: 'Level 3', swms: true, permits: ['City Works Permit (pending)', 'Airport crane assessment (pending)', 'Traffic management plan'] },
-  { id: 'J-2498', customerId: 'C3', contact: 'Owen Kasprzak', title: 'Machine delivery', address: '9 Sherriffs Rd, Lonsdale', suburb: 'Lonsdale',
-    date: D(4), start: '09:00', estHours: 4, travel: 1.5, assetId: null, operatorId: null, dogmanId: null, status: 'booked', po: 'LPE-2250',
-    load: { desc: 'Milling machine off a trailer', weight: 7200, radius: 6 }, liftPlan: 'Level 2', swms: false, permits: [], notes: 'Needs a 25t. Not allocated yet.' },
-  { id: 'J-2499', customerId: 'C5', contact: 'Callum Reid', title: 'Precast panels', address: 'Lot 22 Bayview Pde, Seacliff Park', suburb: 'Seacliff Park',
-    date: D(5), start: '07:00', estHours: 8, travel: 1, assetId: null, operatorId: null, dogmanId: null, status: 'booked', po: 'SH-0941',
-    load: { desc: '9 precast wall panels', weight: 5400, radius: 14 }, liftPlan: 'Level 3', swms: false, permits: ['Council road occupancy'], notes: 'Waiting on panel delivery time from the precaster.' },
-  // More of the week ahead
-  { id: 'J-2501', customerId: 'C5', contact: 'Callum Reid', title: 'Steel portal frame', address: 'Lot 9 Esplanade, Seacliff', suburb: 'Seacliff',
-    date: D(1), start: '07:00', estHours: 6, travel: 1, assetId: 'A5', operatorId: 'P3', dogmanId: 'P8', status: 'confirmed', po: 'SH-0935',
-    load: { desc: 'Portal frame columns and rafters', weight: 2200, radius: 15 }, liftPlan: 'Level 2', swms: true, permits: ['Council road occupancy'] },
-  { id: 'J-2502', customerId: 'C2', contact: 'Renee Walsh', title: 'Pool shell into backyard', address: '6 Hilltop Cres, Aberfoyle Park', suburb: 'Aberfoyle Park',
-    date: D(1), start: '09:30', estHours: 4, travel: 1.5, assetId: 'A1', operatorId: 'P2', dogmanId: null, status: 'confirmed', po: 'GP-1201',
-    load: { desc: '7m fibreglass pool shell', weight: 1400, radius: 12 }, liftPlan: 'Level 2', swms: true, permits: ['Council road occupancy'] },
-  { id: 'J-2503', customerId: 'C1', contact: 'Jake Morello', title: 'Truss frame delivery', address: '22 Hakkinen Rd, Wingfield', suburb: 'Wingfield',
-    date: D(2), start: '07:00', estHours: 4, travel: 0.5, assetId: 'A2', operatorId: 'P4', dogmanId: null, status: 'confirmed', po: 'TSF-4511',
-    load: { desc: 'Steel truss frames off a semi', weight: 1800, radius: 8 }, liftPlan: 'Level 1', swms: true, permits: [] },
-  { id: 'J-2504', customerId: 'C3', contact: 'Owen Kasprzak', title: 'Mould tool lift', address: '9 Sherriffs Rd, Lonsdale', suburb: 'Lonsdale',
-    date: D(2), start: '08:00', estHours: 5, travel: 1.5, assetId: 'A5', operatorId: 'P3', dogmanId: 'P6', status: 'confirmed', po: 'LPE-2262',
-    load: { desc: 'Injection mould tool into press', weight: 5600, radius: 7 }, liftPlan: 'Level 2', swms: true, permits: [] },
-  { id: 'J-2505', customerId: 'C7', contact: 'Steph Doyle', title: 'Mini excavator transport', address: '40 Murray St, Gawler', suburb: 'Gawler',
-    date: D(2), start: '13:30', estHours: 3, travel: 1.5, assetId: 'A6', operatorId: 'P7', dogmanId: null, status: 'confirmed', po: 'GMM-566',
-    load: { desc: '3t mini excavator on the tray', weight: 3000, radius: 3 }, liftPlan: 'Level 1', swms: true, permits: [] },
-  { id: 'J-2506', customerId: 'C6', contact: 'Hamish Gray', title: 'Fermenter placement', address: 'Research Rd, Nuriootpa', suburb: 'Nuriootpa',
-    date: D(3), start: '07:30', estHours: 5, travel: 2.5, assetId: 'A1', operatorId: 'P2', dogmanId: 'P8', status: 'booked', po: '',
-    load: { desc: '2 x open-top fermenters', weight: 2100, radius: 10 }, liftPlan: 'Level 1', swms: true, permits: [] },
-  { id: 'J-2507', customerId: 'C9', contact: 'Dee Harper', title: 'Mezzanine racking', address: '4 Elder Smith Rd, Mawson Lakes', suburb: 'Mawson Lakes',
-    date: D(3), start: '09:00', estHours: 6, travel: 1, assetId: 'A3', operatorId: 'P1', dogmanId: null, status: 'booked', po: 'MLL-0081',
-    load: { desc: 'Mezzanine floor modules', weight: 1700, radius: 11 }, liftPlan: 'Level 2', swms: true, permits: ['Parafield airport notice'] },
-  { id: 'J-2508', customerId: 'C5', contact: 'Callum Reid', title: 'Steel frame, stage 2', address: 'Lot 9 Esplanade, Seacliff', suburb: 'Seacliff',
-    date: D(4), start: '07:00', estHours: 8, travel: 1, assetId: 'A3', operatorId: 'P1', dogmanId: 'P6', status: 'booked', po: 'SH-0936',
-    load: { desc: 'Floor beams and roof steel', weight: 1600, radius: 14 }, liftPlan: 'Level 2', swms: true, permits: ['Council road occupancy'] },
-  { id: 'J-2509', customerId: 'C2', contact: 'Renee Walsh', title: 'Plunge pool, side access', address: '19 Fisher St, Fullarton', suburb: 'Fullarton',
-    date: D(4), start: '10:00', estHours: 4, travel: 1, assetId: 'A2', operatorId: 'P2', dogmanId: 'P8', status: 'booked', po: 'GP-1205',
-    load: { desc: '4m plunge pool shell', weight: 900, radius: 12 }, liftPlan: 'Level 2', swms: true, permits: [] },
-  { id: 'J-2510', customerId: 'C4', contact: 'Priya Raman', title: 'Cable drum lift', address: 'Substation, Port Wakefield Rd, Gepps Cross', suburb: 'Gepps Cross',
-    date: D(4), start: '07:30', estHours: 5, travel: 0.5, assetId: 'A5', operatorId: 'P3', dogmanId: null, status: 'booked', po: 'NES-7740',
-    load: { desc: 'HV cable drums onto stands', weight: 3900, radius: 9 }, liftPlan: 'Level 2', swms: true, permits: ['HV access permit'] },
-  { id: 'J-2511', customerId: 'C1', contact: 'Jake Morello', title: 'Plate delivery unload', address: '22 Hakkinen Rd, Wingfield', suburb: 'Wingfield',
-    date: D(5), start: '07:00', estHours: 4, travel: 0.5, assetId: 'A1', operatorId: 'P4', dogmanId: null, status: 'booked', po: '',
-    load: { desc: 'Steel plate packs', weight: 2600, radius: 7 }, liftPlan: 'Level 1', swms: true, permits: [] },
-  { id: 'J-2512', customerId: 'C9', contact: 'Dee Harper', title: 'Container swap', address: '4 Elder Smith Rd, Mawson Lakes', suburb: 'Mawson Lakes',
-    date: D(5), start: '08:00', estHours: 4, travel: 1, assetId: 'A6', operatorId: 'P7', dogmanId: null, status: 'booked', po: 'MLL-0084',
-    load: { desc: '2 x 20ft containers swapped', weight: 2300, radius: 3 }, liftPlan: 'Level 1', swms: false, permits: ['Parafield airport notice'] },
-]
-
-export const quotes = [
-  { id: 'Q-1052', customerId: 'C8', contact: 'Marcus Tan', title: 'Rooftop condenser swap', address: '60 Waymouth St, Adelaide', date: D(9), start: '06:00',
-    assetId: 'A5', estHours: 5, travel: 0.75, dogman: true, pilot: false, permitsCost: 450, status: 'sent', created: D(-4), notes: 'CBD, Saturday early start. City Works Permit included in permits.' },
-  { id: 'Q-1053', customerId: 'C2', contact: 'Renee Walsh', title: '3 pool placements, Glenelg North', address: 'Various, Glenelg North', date: D(8), start: '07:30',
-    assetId: 'A3', estHours: 8, travel: 1, dogman: true, pilot: false, permitsCost: 300, status: 'sent', created: D(-2), notes: 'Three pools in one day, same street block.' },
-  { id: 'Q-1054', customerId: 'C9', contact: 'Dee Harper', title: 'Forklift move to Edinburgh', address: '4 Elder Smith Rd, Mawson Lakes', date: D(7), start: '09:00',
-    assetId: 'A6', estHours: 4, travel: 1, dogman: false, pilot: false, permitsCost: 0, status: 'draft', created: D(-1), notes: '' },
-  { id: 'Q-1049', customerId: 'C5', contact: 'Callum Reid', title: 'Steel portal frame', address: 'Lot 9 Esplanade, Seacliff', date: D(-1), start: '07:00',
-    assetId: 'A2', estHours: 6, travel: 1, dogman: true, pilot: false, permitsCost: 150, status: 'accepted', created: D(-10), notes: 'Booked as J-2499 follow-on.' },
-  { id: 'Q-1047', customerId: 'C10', contact: 'Karen Whitfield', title: 'Spa over the house', address: '7 Kensington Rd, Rose Park', date: D(2), start: '10:00',
-    assetId: 'A3', estHours: 4, travel: 1, dogman: true, pilot: false, permitsCost: 180, status: 'accepted', created: D(-7), notes: 'Accepted online.' },
-  { id: 'Q-1045', customerId: 'C6', contact: 'Hamish Gray', title: 'Bottling line relocation', address: 'Stonewell Rd, Tanunda', date: D(-3), start: '07:00',
-    assetId: 'A5', estHours: 8, travel: 2.5, dogman: true, pilot: true, permitsCost: 0, status: 'lost', created: D(-14), notes: 'Went with a Barossa crane. Price.' },
-]
-
-// From the "Your lift" form on craneworx.net.au (the same fields the site collects).
-export const enquiries = [
-  { id: 'E-330', received: D(0) + ' 07:12', name: 'Adam Feretti', phone: '0491 576 801', company: 'Feretti Builders', service: 'Crane hire',
-    liftType: 'Rooftop plant', where: 'Norwood, next Thursday. 2 AC units onto a single storey roof.', status: 'new' },
-  { id: 'E-329', received: D(-1) + ' 19:40', name: 'Mel Duong', phone: '0491 577 426', company: '', service: 'Crane hire',
-    liftType: 'Pool', where: 'Golden Grove. Fibreglass pool, builder says it has to go over the garage.', status: 'new' },
-  { id: 'E-328', received: D(-1) + ' 11:05', name: 'Grant Ellis', phone: '0491 577 644', company: 'Ellis Engineering', service: 'Transport',
-    liftType: 'Machinery', where: 'Regency Park to Edinburgh. Bandsaw about 2t.', status: 'contacted' },
-  { id: 'E-327', received: D(-2) + ' 15:30', name: 'Jo Patel', phone: '0491 578 957', company: 'Patel Containers', service: 'Crane hire',
-    liftType: 'Shipping container', where: 'Angle Vale. 40ft container onto footings.', status: 'quoted' },
-  { id: 'E-326', received: D(-4) + ' 09:20', name: 'Chris Banfield', phone: '0491 578 148', company: '', service: 'Rigging',
-    liftType: 'Overhead crane / steel', where: 'Kilburn workshop, 5t overhead crane install.', status: 'lost' },
-]
-
-export const invoices = [
-  { id: 'INV-3318', customerId: 'C1', jobIds: ['J-2468'], issued: D(-12), due: D(18), status: 'paid', xero: true },
-  { id: 'INV-3320', customerId: 'C2', jobIds: ['J-2471'], issued: D(-9), due: D(5), status: 'paid', xero: true },
-  { id: 'INV-3322', customerId: 'C6', jobIds: ['J-2474'], issued: D(-7), due: D(23), status: 'sent', xero: true },
-  { id: 'INV-3324', customerId: 'C5', jobIds: ['J-2477'], issued: D(-5), due: D(-1), status: 'overdue', xero: true },
-  { id: 'INV-3326', customerId: 'C3', jobIds: ['J-2479'], issued: D(-5), due: D(25), status: 'paid', xero: true },
-]
-
-// Older balances, so the debtors list looks like a real business.
-export const priorBalances = [
-  { id: 'INV-3297', customerId: 'C5', amount: 4180, issued: D(-48), due: D(-17), status: 'overdue' },
-  { id: 'INV-3301', customerId: 'C8', amount: 6920, issued: D(-36), due: D(-5), status: 'overdue' },
-]
-
 export const preStartItems = [
   'Walk-around: no damage, leaks or loose parts',
   'Tyres and wheel nuts',
@@ -332,13 +68,4 @@ export const preStartItems = [
   'Load chart, logbook and registration in cab',
   'Fire extinguisher and first aid kit',
   'Lifting gear tagged and in date (slings, shackles)',
-]
-
-export const activity = [
-  { at: D(0) + ' 07:12', text: 'New website enquiry from Adam Feretti (rooftop plant, Norwood)' },
-  { at: D(0) + ' 06:40', text: 'Marko arrived at Gepps Cross substation, pre-start passed' },
-  { at: D(0) + ' 06:05', text: 'ETA text sent to Priya Raman (Northgate Electrical)' },
-  { at: D(-1) + ' 12:16', text: 'Docket J-2485 signed by Dee Harper' },
-  { at: D(-1) + ' 16:30', text: 'Quote Q-1054 drafted for Mawson Lakes Logistics' },
-  { at: D(-2) + ' 10:02', text: 'Payment received for INV-3326, $1,980 + GST' },
 ]

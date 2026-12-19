@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from './store.jsx'
-import { checkAllocation, ticketOf, expiryState, time12 } from './logic.js'
+import { checkAllocation, ticketOf, expiryState, time12, fmtLong } from './logic.js'
 import { Modal, Field, Alert } from './ui.jsx'
 
 // Book or re-allocate a job: date, start, crane, operator, dogman, with live compliance checks.
@@ -9,6 +9,7 @@ export default function Allocate({ job, onClose, onSaved, title = 'Allocate job'
   const s = useStore()
   const [f, setF] = useState({ date: job.date, start: job.start, estHours: job.estHours, assetId: job.assetId || '', operatorId: job.operatorId || '', dogmanId: job.dogmanId || '' })
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const [tell, setTell] = useState(false)
   const asset = s.asset[f.assetId], operator = s.person[f.operatorId], dogman = s.person[f.dogmanId]
   const draft = { ...job, ...f, estHours: Number(f.estHours) || job.estHours }
   const check = useMemo(() => checkAllocation({ job: draft, asset, operator, dogman, jobs: s.jobs }), [JSON.stringify(f), s.jobs])
@@ -22,6 +23,11 @@ export default function Allocate({ job, onClose, onSaved, title = 'Allocate job'
     s.updateJob(job.id, { ...f, estHours: Number(f.estHours), assetId: f.assetId || null, operatorId: f.operatorId || null, dogmanId: f.dogmanId || null },
       `${job.id} allocated: ${asset?.name || 'no crane'}${operator ? ', ' + operator.name : ''}, ${f.date} ${time12(f.start)}`)
     s.notify(`${job.id} saved to the board`)
+    if (tell) {
+      const people = [operator, dogman].filter(Boolean)
+      Promise.all(people.map((p) => s.sendSms(p.phone || '', `Hi ${p.name.split(' ')[0]}, you're on ${job.id}: ${job.title}, ${job.address}. ${fmtLong(f.date)}, ${time12(f.start)} start${asset ? `, ${asset.name}` : ''}. The job sheet is in the Craneworx app.`, job.id)))
+        .then((rs) => { const bad = rs.filter((r) => !r.ok).length; s.notify(bad ? `${bad} job sheet text${bad === 1 ? '' : 's'} could not be sent` : `Job sheet texted to ${people.map((p) => p.name.split(' ')[0]).join(' and ')}`, bad ? 'err' : 'ok') })
+    }
     onSaved?.(); onClose()
   }
 
@@ -54,6 +60,7 @@ export default function Allocate({ job, onClose, onSaved, title = 'Allocate job'
           </select>
         </Field>
       </div>
+      {s.links?.sms && (operator || dogman) && <label className="check"><input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} />Text the job details to {[operator, dogman].filter(Boolean).map((p) => p.name.split(' ')[0]).join(' and ')}</label>}
       {job.load && <div className="small muted">Load: {job.load.desc}, {(job.load.weight / 1000).toFixed(1)}t at {job.load.radius}m radius, {job.liftPlan} lift plan</div>}
       {check.blocks.map((b) => <Alert key={b} tone="red"><b>Can’t book:</b> {b}</Alert>)}
       {check.warnings.map((w) => <Alert key={w} tone="amber">{w}</Alert>)}

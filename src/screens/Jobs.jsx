@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Search, Truck, MessageSquare, Smartphone, XCircle, Camera, Phone, MapPin, FileCheck2, RotateCcw, ArrowRight } from 'lucide-react'
-import { useStore, go } from '../store.jsx'
+import { Search, Truck, MessageSquare, Smartphone, XCircle, Phone, MapPin, FileCheck2, RotateCcw, ArrowRight } from 'lucide-react'
+import { useStore, go, sendResult } from '../store.jsx'
 import { company, ticketTypes, TODAY } from '../data.js'
 import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, priceDocket, docketHours, checkAllocation, ticketOf, statusMeta } from '../logic.js'
-import { PageHead, Card, Badge, StatusBadge, ExpiryBadge, Alert, Modal, Field, Empty, Avatar, Views, SortTh, sortRows, Pager } from '../ui.jsx'
+import { PageHead, Card, Badge, StatusBadge, ExpiryBadge, Alert, Modal, Field, Empty, Avatar, Views, SortTh, sortRows, Pager, Photos } from '../ui.jsx'
 import Allocate from '../Allocate.jsx'
 import './Jobs.css'
 
@@ -148,6 +148,7 @@ function JobDetail({ id }) {
   const [eta, setEta] = useState(30)
   const [reason, setReason] = useState('Customer postponed')
   const [tab, setTab] = useState('overview')
+  const [sending, setSending] = useState(false)
   if (!job) return (
     <>
       <PageHead title="Job not found" crumb={{ href: '#jobs', label: 'Jobs' }} />
@@ -195,12 +196,19 @@ function JobDetail({ id }) {
   // ETA
   const etaAt = (() => { const d = new Date(); d.setMinutes(d.getMinutes() + eta); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` })()
   const etaText = `Hi ${(job.contact || 'there').split(' ')[0]}, your Craneworx crane is on the way. ${operator ? operator.name.split(' ')[0] : 'Our operator'} is bringing the ${asset?.name || 'crane'} to ${job.address}, ETA about ${time12(etaAt)} (${eta} min). Please make sure the set-up area is clear. Any questions call ${company.phone}. Craneworx`
-  const sendEta = () => {
-    const now = new Date(); const t = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-    s.updateJob(job.id, { etaSentAt: `${TODAY} ${t}`, eta: etaAt }, `ETA text sent to ${job.contact} (${cust?.name})`)
-    s.notify(`ETA text logged for ${job.contact}. Demo: nothing was sent`)
-    setModal(null)
+  const sendEta = async () => {
+    if (sending) return
+    setSending(true)
+    const r = await s.sendSms(contact?.phone || '', etaText, job.id)
+    setSending(false)
+    if (r.ok) {
+      const now = new Date(); const t = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      s.updateJob(job.id, { etaSentAt: `${TODAY} ${t}`, eta: etaAt }, `ETA text sent to ${job.contact} (${cust?.name}) for ${job.id}`)
+    }
+    s.notify(sendResult(r, 'Text', job.contact || 'the customer'), r.ok ? 'ok' : 'err')
+    if (r.ok) setModal(null)
   }
+  const saveDetails = (patch) => { s.updateJob(job.id, patch, `${job.id} details updated`); s.notify(`${job.id} saved`); setModal(null) }
   const cancel = () => {
     s.updateJob(job.id, { status: 'cancelled', cancelReason: reason, prevStatus: job.status }, `${job.id} cancelled: ${reason}`)
     s.notify(`${job.id} cancelled`); setModal(null)
@@ -224,7 +232,7 @@ function JobDetail({ id }) {
   const tabs = [['overview', 'Overview'], ['crew', 'Crane & crew'], ['lift', 'Load & lift'], ['docket', 'Docket'], ['docs', `Documents ${packDone}/${packTotal}`], ['activity', 'Activity']]
 
   const detailsCard = (
-    <Card title="Site and contact">
+    <Card title="Site and contact" action={!cancelled && <button className="btn sm" onClick={() => setModal('edit')}>Edit</button>}>
       <div className="card-body">
         <dl className="kv">
           <dt>Site</dt><dd><MapPin size={13} className="jobs-ic" />{job.address}</dd>
@@ -242,7 +250,7 @@ function JobDetail({ id }) {
     <Card title="Crane and crew" action={!cancelled && <button className="btn sm" onClick={() => setModal('alloc')}>Change</button>}>
       <div className="list">
         <CrewRow label="Crane" empty="No crane allocated">
-          {asset && <><a href={`#asset-${asset.id}`} className="jobs-strong">{asset.name}</a><div className="small muted">{asset.type}, {asset.tonnes >= 1 ? `${asset.tonnes}t` : 'platform'}, {asset.rego}</div></>}
+          {asset && <><a href={`#asset-${asset.id}`} className="jobs-strong">{asset.name}</a><div className="small muted">{asset.type}, {asset.tonnes >= 1 ? `${asset.tonnes}t` : 'platform'}{asset.rego ? `, ${asset.rego}` : ''}</div></>}
         </CrewRow>
         <CrewRow label="Operator" empty="No operator allocated" person={operator}>
           {operator && <>
@@ -379,7 +387,7 @@ function JobDetail({ id }) {
               {log.length === 0 ? <div className="card-body small muted">No changes logged for {job.id} yet. Allocations, ETA texts, dockets and invoices show here.</div> : (
                 <table className="dg">
                   <thead><tr><th>When</th><th>What happened</th><th>By</th></tr></thead>
-                  <tbody>{log.map((x, i) => <tr key={i}><td className="num nowrap">{dayLabel(x.at)}, {time12(x.at.slice(11, 16))}</td><td>{x.text}</td><td className="muted">Daniel L.</td></tr>)}</tbody>
+                  <tbody>{log.map((x, i) => <tr key={i}><td className="num nowrap">{dayLabel(x.at)}, {time12(x.at.slice(11, 16))}</td><td>{x.text}</td><td className="muted">{x.by}</td></tr>)}</tbody>
                 </table>
               )}
               <div className="card-head rec-sub"><h2>Progress</h2></div>
@@ -407,16 +415,17 @@ function JobDetail({ id }) {
         </aside>
       </div>
 
+      {modal === 'edit' && <EditJob job={job} cust={cust} onClose={() => setModal(null)} onSave={saveDetails} />}
       {modal === 'alloc' && <Allocate job={job} title={asset && operator ? 'Change allocation' : 'Allocate job'} onClose={() => setModal(null)} />}
       {modal === 'eta' && (
         <Modal title="Send ETA text" onClose={() => setModal(null)}
-          foot={<><button className="btn" onClick={() => setModal(null)}>Cancel</button><button className="btn primary" onClick={sendEta}><MessageSquare size={16} />Send text</button></>}>
+          foot={<><button className="btn" onClick={() => setModal(null)}>Cancel</button><button className="btn primary" disabled={sending || !s.links?.sms} onClick={sendEta}><MessageSquare size={16} />{sending ? 'Sending…' : 'Send text'}</button></>}>
           <div className="small muted">To {job.contact}{contact?.phone ? `, ${contact.phone}` : ''} ({cust?.name})</div>
           <Field label="Arriving in">
             <div className="chips">{[15, 30, 45, 60].map((m) => <button key={m} className={`chip${eta === m ? ' on' : ''}`} onClick={() => setEta(m)}>{m} min</button>)}</div>
           </Field>
           <div className="jobs-sms">{etaText}</div>
-          <Alert tone="amber"><b>Demo: nothing will be sent.</b> In the real system this goes out as a text from the Craneworx number.</Alert>
+          {!s.links?.sms && <Alert tone="amber"><b>SMS isn’t connected yet.</b> Set it up in <a href="#settings">Settings</a> to send texts from here. Until then, call {job.contact} on {contact?.phone || 'their number'}.</Alert>}
         </Modal>
       )}
       {modal === 'cancel' && (
@@ -433,6 +442,32 @@ function JobDetail({ id }) {
         </Modal>
       )}
     </>
+  )
+}
+
+function EditJob({ job, cust, onClose, onSave }) {
+  const [f, setF] = useState({ title: job.title || '', address: job.address || '', suburb: job.suburb || '', contact: job.contact || '', po: job.po || '',
+    travel: job.travel || 0, liftPlan: job.liftPlan || 'Level 1', siteNotes: job.siteNotes || '', permits: (job.permits || []).join('\n') })
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const save = () => onSave({ ...f, title: f.title.trim(), travel: Number(f.travel) || 0, permits: f.permits.split('\n').map((x) => x.trim()).filter(Boolean) })
+  return (
+    <Modal title={`Edit ${job.id}`} onClose={onClose}
+      foot={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.title.trim()} onClick={save}>Save</button></>}>
+      <Field label="Job title"><input className="input" value={f.title} onChange={set('title')} /></Field>
+      <div className="form-grid">
+        <Field label="Site address"><input className="input" value={f.address} onChange={set('address')} /></Field>
+        <Field label="Suburb"><input className="input" value={f.suburb} onChange={set('suburb')} /></Field>
+        <Field label="Site contact">
+          {cust?.contacts.length ? <select className="input" value={f.contact} onChange={set('contact')}>{!cust.contacts.some((c) => c.name === f.contact) && <option value={f.contact}>{f.contact}</option>}{cust.contacts.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select>
+            : <input className="input" value={f.contact} onChange={set('contact')} />}
+        </Field>
+        <Field label="Customer PO"><input className="input" value={f.po} onChange={set('po')} /></Field>
+        <Field label="Travel hours (yard to yard)"><input className="input" type="number" min="0" step="0.25" value={f.travel} onChange={set('travel')} /></Field>
+        <Field label="Lift plan"><select className="input" value={f.liftPlan} onChange={set('liftPlan')}>{['Level 1', 'Level 2', 'Level 3'].map((l) => <option key={l}>{l}</option>)}</select></Field>
+      </div>
+      <Field label="Site notes for the crew"><textarea className="input" value={f.siteNotes} onChange={set('siteNotes')} /></Field>
+      <Field label="Permits, one per line. Add “(pending)” to any not yet received"><textarea className="input" value={f.permits} onChange={set('permits')} /></Field>
+    </Modal>
   )
 }
 
@@ -467,9 +502,8 @@ function Docket({ job, asset }) {
         <dt>Photos</dt><dd>{d.photos || 0} from site</dd>
         {d.notes && <><dt>Notes</dt><dd className="jobs-note">{d.notes}</dd></>}
       </dl>
-      {d.photos > 0 && (
-        <div className="photo-grid">{Array.from({ length: Math.min(d.photos, 6) }, (_, i) => <div key={i} className="muted"><Camera size={20} /></div>)}</div>
-      )}
+      <Photos paths={d.photoPaths} />
+      {d.signature && <img src={d.signature} alt={`Signature of ${d.signedBy}`} className="bill-sig" />}
       {p && (
         <div className="jobs-lines">
           <div className="small muted">Invoice lines from the docket and rate card</div>

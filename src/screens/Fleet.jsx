@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Wrench, Gauge, CheckCircle2, AlertTriangle, CalendarClock } from 'lucide-react'
-import { useStore } from '../store.jsx'
+import { Wrench, Gauge, CheckCircle2, AlertTriangle, CalendarClock, Plus, Pencil, Trash2 } from 'lucide-react'
+import { useStore, go } from '../store.jsx'
 import { TODAY, ymd, ticketTypes } from '../data.js'
 import { expiryState, fmtDay, dayLabel, time12, parseDay, docketHours, money } from '../logic.js'
 import { PageHead, Card, Badge, StatusBadge, ExpiryBadge, Alert, Modal, Field, Seg, Empty } from '../ui.jsx'
@@ -85,15 +85,74 @@ export function Silhouette({ asset, size = 120 }) {
 }
 
 function HourMeter({ asset }) {
-  const left = asset.nextService - asset.hours
+  const hours = asset.hours || 0
+  if (!asset.nextService) return (
+    <div className="fleet-meter">
+      <div className="spread small"><span className="row" style={{ gap: 6 }}><Gauge size={14} /><b className="num">{hours.toLocaleString('en-AU')} h</b></span><span className="muted">No service set</span></div>
+      <div className="bar fleet-bar"><i style={{ width: 0 }} /></div>
+    </div>
+  )
+  const left = asset.nextService - hours
   const pct = Math.min(100, Math.max(0, 100 - (left / SERVICE_INTERVAL) * 100))
   const tone = left <= 0 ? 'red' : left <= 20 ? 'amber' : ''
   return (
     <div className="fleet-meter">
-      <div className="spread small"><span className="row" style={{ gap: 6 }}><Gauge size={14} /><b className="num">{asset.hours.toLocaleString('en-AU')} h</b></span>
+      <div className="spread small"><span className="row" style={{ gap: 6 }}><Gauge size={14} /><b className="num">{hours.toLocaleString('en-AU')} h</b></span>
         <span className={`muted fleet-left ${tone}`}>{left <= 0 ? `Service overdue ${-left} h` : `${left} h to service`}</span></div>
       <div className={`bar fleet-bar ${tone}`}><i style={{ width: `${pct}%` }} /></div>
     </div>
+  )
+}
+
+const TYPES = { 'Pick and carry': 'crane', Slewing: 'crane', Transport: 'truck', 'Work platform': 'platform' }
+
+// Add a machine or edit its details, registration and inspection dates.
+function AssetForm({ asset, onClose }) {
+  const s = useStore()
+  const [f, setF] = useState(() => ({ name: '', code: '', type: 'Pick and carry', tonnes: '', year: '', rate: '', rego: '', regoExpiry: '', plantReg: '', plantRegExpiry: '',
+    annual: '', annualDue: '', craneSafe: '', major10: '', hours: '', nextService: '', ...Object.fromEntries(Object.entries(asset || {}).map(([k, v]) => [k, v ?? ''])), needs: asset?.needs || ['CN'] }))
+  const [busy, setBusy] = useState(false)
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const toggleNeed = (t) => setF((x) => ({ ...x, needs: x.needs.includes(t) ? x.needs.filter((n) => n !== t) : [...x.needs, t] }))
+  const ok = f.name.trim() && f.code.trim() && Number(f.rate) > 0
+  const save = async () => {
+    const d = (v) => v || null
+    const doc = { name: f.name.trim(), code: f.code.trim().toUpperCase(), type: f.type, kind: TYPES[f.type], tonnes: Number(f.tonnes) || 0, year: Number(f.year) || null, rate: Number(f.rate),
+      color: TYPES[f.type] === 'crane' ? '#ed6d0f' : '#7b7b70', needs: f.needs, rego: f.rego.trim(), regoExpiry: d(f.regoExpiry), plantReg: f.plantReg.trim(), plantRegExpiry: d(f.plantRegExpiry),
+      annual: d(f.annual), annualDue: d(f.annualDue), craneSafe: d(f.craneSafe), major10: f.major10.trim(), hours: Number(f.hours) || 0, nextService: Number(f.nextService) || null }
+    if (asset) { s.updateAsset(asset.id, doc, `${doc.code} details updated`); s.notify(`${doc.name} saved`); onClose(); return }
+    setBusy(true)
+    const id = await s.addAsset({ ...doc, status: 'available', notes: '', defects: [] }, `${doc.name} added to the fleet`)
+    setBusy(false)
+    if (id) { s.notify(`${doc.name} added`); onClose(); go('asset', id) }
+  }
+  return (
+    <Modal wide title={asset ? `Edit ${asset.name}` : 'Add a machine'} onClose={onClose}
+      foot={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok || busy} onClick={save}>{asset ? 'Save' : 'Add machine'}</button></>}>
+      <div className="form-grid">
+        <Field label="Name"><input className="input" value={f.name} onChange={set('name')} placeholder="e.g. Franna MAC 25" /></Field>
+        <Field label="Short code (shown on the board)"><input className="input" value={f.code} onChange={set('code')} placeholder="e.g. F25" /></Field>
+        <Field label="Type"><select className="input" value={f.type} onChange={set('type')}>{Object.keys(TYPES).map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Capacity (tonnes)"><input className="input" type="number" min="0" step="0.5" value={f.tonnes} onChange={set('tonnes')} /></Field>
+        <Field label="Wet hire rate ($/hr ex GST)"><input className="input" type="number" min="0" step="5" value={f.rate} onChange={set('rate')} /></Field>
+        <Field label="Year"><input className="input" type="number" value={f.year} onChange={set('year')} /></Field>
+        <div className="field full"><span className="lab">Licences the operator must hold</span>
+          <div className="chips">{Object.entries(ticketTypes).filter(([, t]) => t.hrw || t.short === 'HR' || t.short === 'HC').map(([k, t]) => (
+            <button key={k} type="button" className={`chip${f.needs.includes(k) ? ' on' : ''}`} onClick={() => toggleNeed(k)} title={t.name}>{t.short}</button>))}</div>
+        </div>
+        <Field label="Registration"><input className="input" value={f.rego} onChange={set('rego')} /></Field>
+        <Field label="Registration expires"><input className="input" type="date" value={f.regoExpiry} onChange={set('regoExpiry')} /></Field>
+        <Field label="Plant item registration no."><input className="input" value={f.plantReg} onChange={set('plantReg')} /></Field>
+        <Field label="Plant registration expires"><input className="input" type="date" value={f.plantRegExpiry} onChange={set('plantRegExpiry')} /></Field>
+        <Field label="Last annual inspection"><input className="input" type="date" value={f.annual} onChange={set('annual')} /></Field>
+        <Field label="Next annual inspection due"><input className="input" type="date" value={f.annualDue} onChange={set('annualDue')} /></Field>
+        <Field label="CraneSafe expires"><input className="input" type="date" value={f.craneSafe} onChange={set('craneSafe')} /></Field>
+        <Field label="10-year major inspection"><input className="input" value={f.major10} onChange={set('major10')} placeholder="e.g. 2031-03, or “2026-12 (due)”" /></Field>
+        <Field label="Hour meter now"><input className="input" type="number" min="0" value={f.hours} onChange={set('hours')} /></Field>
+        <Field label="Next service at (hours)"><input className="input" type="number" min="0" value={f.nextService} onChange={set('nextService')} /></Field>
+      </div>
+      <div className="small muted">Leave a date blank if it doesn’t apply. A crane with an overdue annual inspection or expired registration can’t be put on the board.</div>
+    </Modal>
   )
 }
 
@@ -104,11 +163,17 @@ export default function Fleet({ param, page }) {
 
 function FleetList() {
   const s = useStore()
+  const [adding, setAdding] = useState(false)
+  const unset = s.assets.filter((a) => !a.regoExpiry && !a.annualDue).length
   const statuses = s.assets.map((a) => liveStatus(a, s.jobs))
   const count = (k) => statuses.filter((x) => x.key === k).length
   return (
     <>
-      <PageHead title="Fleet" sub={`${s.assets.length} machines, ${count('available')} available, ${count('job')} on a job today, ${count('workshop')} in the workshop`} />
+      <PageHead title="Fleet" sub={`${s.assets.length} machines, ${count('available')} available, ${count('job')} on a job today, ${count('workshop')} in the workshop`}>
+        <button className="btn primary" onClick={() => setAdding(true)}><Plus size={16} />Add machine</button>
+      </PageHead>
+      {unset > 0 && <div style={{ marginBottom: 16 }}><Alert tone="amber"><b>{unset} machine{unset === 1 ? ' has' : 's have'} no registration or inspection dates yet.</b> Open each one and choose Edit to enter them, so the compliance checks can do their job.</Alert></div>}
+      {adding && <AssetForm onClose={() => setAdding(false)} />}
       <div className="grid g3">
         {s.assets.map((a, i) => {
           const st = statuses[i]
@@ -142,6 +207,7 @@ function AssetDetail({ id }) {
   const s = useStore()
   const a = s.asset[id]
   const [svc, setSvc] = useState(false)
+  const [edit, setEdit] = useState(false)
   const [notes, setNotes] = useState(a?.notes || '')
   const week = useMemo(() => weekOf(0), [])
   if (!a) return <><PageHead title="Not found" crumb={{ href: '#fleet', label: 'Fleet' }} /><Empty>That machine isn’t in the fleet list.</Empty></>
@@ -153,7 +219,12 @@ function AssetDetail({ id }) {
   const weekHrs = weekJobs.reduce((t, j) => t + jobHours(j), 0)
   const util = Math.min(100, Math.round((weekHrs / WEEK_CAPACITY) * 100))
   const defects = a.defects || []
-  const majorDue = /due/i.test(a.major10)
+  const majorDue = /due/i.test(a.major10 || '')
+  const used = s.jobs.some((j) => j.assetId === a.id)
+  const removeIt = async () => {
+    if (!window.confirm(`Remove ${a.name} from the fleet?`)) return
+    if (await s.removeAsset(a.id, `${a.name} removed from the fleet`)) { s.notify(`${a.name} removed`); go('fleet') }
+  }
 
   const setStatus = (v) => {
     if (v === a.status) return
@@ -171,6 +242,7 @@ function AssetDetail({ id }) {
     <>
       <PageHead title={a.name} crumb={{ href: '#fleet', label: 'Fleet' }} sub={`${a.code}, ${a.type}, ${a.tonnes >= 1 ? a.tonnes + ' tonne' : 'work platform'}, ${a.rego}`}>
         <Seg label="Machine status" value={a.status} options={[['available', 'Available'], ['workshop', 'Workshop']]} onChange={setStatus} />
+        <button className="btn" onClick={() => setEdit(true)}><Pencil size={16} />Edit</button>
         <button className="btn primary" onClick={() => setSvc(true)}><Wrench size={16} />Log service</button>
       </PageHead>
 
@@ -181,14 +253,14 @@ function AssetDetail({ id }) {
           <Card title="Details and compliance">
             <div className="card-body">
               <dl className="kv fleet-kv">
-                <dt>Year</dt><dd>{a.year}</dd>
-                <dt>Registration</dt><dd><span className="fleet-dd">{a.rego} <ExpiryBadge date={a.regoExpiry} /></span></dd>
+                <dt>Year</dt><dd>{a.year || <span className="muted">Not set</span>}</dd>
+                <dt>Registration</dt><dd>{a.rego || a.regoExpiry ? <span className="fleet-dd">{a.rego} <ExpiryBadge date={a.regoExpiry} /></span> : <span className="rec-miss">Not entered</span>}</dd>
                 <dt>Plant item registration</dt><dd>{a.plantRegExpiry ? <span className="fleet-dd">{a.plantReg} <ExpiryBadge date={a.plantRegExpiry} /></span> : <span className="muted">Not required</span>}</dd>
-                <dt>Annual inspection</dt><dd><span className="fleet-dd">Last {fmtYear(a.annual)}, next {fmtYear(a.annualDue)} <ExpiryBadge date={a.annualDue} /></span></dd>
+                <dt>Annual inspection</dt><dd>{a.annualDue ? <span className="fleet-dd">Last {fmtYear(a.annual)}, next {fmtYear(a.annualDue)} <ExpiryBadge date={a.annualDue} /></span> : <span className="rec-miss">Not entered</span>}</dd>
                 <dt>CraneSafe</dt><dd>{a.craneSafe ? <span className="fleet-dd">{fmtYear(a.craneSafe)} <ExpiryBadge date={a.craneSafe} /></span> : <span className="muted">Not applicable</span>}</dd>
-                <dt>10-year major inspection</dt><dd>{majorDue ? <span className="fleet-dd">{a.major10.replace(/ ?\(due\)/, '')} <Badge tone="amber">Due</Badge></span> : a.major10}</dd>
-                <dt>Hour meter</dt><dd className="num">{a.hours.toLocaleString('en-AU')} h</dd>
-                <dt>Next service</dt><dd className="num">{a.nextService.toLocaleString('en-AU')} h</dd>
+                <dt>10-year major inspection</dt><dd>{majorDue ? <span className="fleet-dd">{a.major10.replace(/ ?\(due\)/, '')} <Badge tone="amber">Due</Badge></span> : a.major10 || <span className="muted">Not set</span>}</dd>
+                <dt>Hour meter</dt><dd className="num">{(a.hours || 0).toLocaleString('en-AU')} h</dd>
+                <dt>Next service</dt><dd className="num">{a.nextService ? `${a.nextService.toLocaleString('en-AU')} h` : <span className="muted">Not set</span>}</dd>
                 <dt>Wet hire rate</dt><dd>{money(a.rate)}/hr + GST <span className="muted small">with operator</span></dd>
                 <dt>Licence needed</dt><dd>{a.needs.map((t) => ticketTypes[t]?.name || t).join(' + ')}</dd>
               </dl>
@@ -256,15 +328,17 @@ function AssetDetail({ id }) {
           </Card>
         </div>
       </div>
+      {!used && <p style={{ marginTop: 16 }}><button className="btn ghost danger sm" onClick={removeIt}><Trash2 size={14} />Remove this machine</button></p>}
       {svc && <ServiceModal asset={a} onClose={() => setSvc(false)} />}
+      {edit && <AssetForm asset={a} onClose={() => setEdit(false)} />}
     </>
   )
 }
 
 function ServiceModal({ asset, onClose }) {
   const s = useStore()
-  const [hours, setHours] = useState(String(asset.hours))
-  const [next, setNext] = useState(String(Math.max(asset.nextService, asset.hours) + SERVICE_INTERVAL))
+  const [hours, setHours] = useState(String(asset.hours || 0))
+  const [next, setNext] = useState(String(Math.max(asset.nextService || 0, asset.hours || 0) + SERVICE_INTERVAL))
   const [date, setDate] = useState(TODAY)
   const [note, setNote] = useState('')
   const h = Number(hours), n = Number(next)
@@ -285,7 +359,7 @@ function ServiceModal({ asset, onClose }) {
       </div>
       <Field label="Work done"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. 500 h service, oils and filters" /></Field>
       {!ok && <Alert tone="amber">Next service has to be after the current hour meter reading.</Alert>}
-      <div className="small muted row" style={{ gap: 6 }}><CalendarClock size={14} />Service interval for this demo is {SERVICE_INTERVAL} hours.</div>
+      <div className="small muted row" style={{ gap: 6 }}><CalendarClock size={14} />The next service defaults to {SERVICE_INTERVAL} hours on. Change it to suit the machine.</div>
     </Modal>
   )
 }

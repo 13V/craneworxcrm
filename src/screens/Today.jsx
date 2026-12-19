@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight, Smartphone, ShieldAlert, Inbox, FileText, Receipt, CalendarX, Truck, Wrench, HardHat, CheckCircle2, CalendarRange, ChevronRight, ClipboardCheck, PenLine } from 'lucide-react'
 import { useStore } from '../store.jsx'
-import { TODAY, ymd, priorBalances, ticketTypes } from '../data.js'
+import { TODAY, ymd, ticketTypes } from '../data.js'
 import { money, parseDay, fmtDay, time12, toMin, expiryState, priceEstimate, priceDocket, docketHours, daysUntil } from '../logic.js'
 import { PageHead, Card, Stat, Badge, StatusBadge, Avatar, Empty } from '../ui.jsx'
 import './Today.css'
@@ -11,7 +11,6 @@ const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); r
 const workWeekStart = (s = TODAY) => { const dow = parseDay(s).getDay(); return addDays(s, dow === 0 ? 1 : 1 - dow) }
 const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 const CRANE_DAY_HOURS = 9
-const CRANE_COUNT = 5
 
 function jobValue(j, asset) {
   if (!asset) return { amount: 0, docket: false }
@@ -40,19 +39,18 @@ export default function Today() {
       if (!a || a.kind !== 'crane' || !weekdays.includes(j.date)) return
       craneHours += (j.docket ? docketHours(j.docket) : j.estHours) + (j.travel || 0)
     })
-    const capacity = CRANE_COUNT * CRANE_DAY_HOURS * 5
-    const util = Math.round((craneHours / capacity) * 100)
+    const capacity = s.assets.filter((a) => a.kind === 'crane').length * CRANE_DAY_HOURS * 5
+    const util = capacity ? Math.round((craneHours / capacity) * 100) : 0
 
     // Unbilled dockets
     const unbilled = live.filter((j) => j.status === 'completed' && j.docket)
     const unbilledValue = unbilled.reduce((t, j) => t + priceDocket(j, s.asset[j.assetId]).subtotal, 0)
 
     // Overdue debtors
-    const overdueInv = s.invoices.filter((i) => i.status === 'overdue').map((i) => ({
+    const overdue = s.invoices.filter((i) => i.status !== 'paid' && daysUntil(i.due) < 0).map((i) => ({
       id: i.id, customerId: i.customerId, due: i.due,
-      amount: i.jobIds.reduce((t, id) => { const j = s.job[id]; return j?.docket ? t + priceDocket(j, s.asset[j.assetId]).total : t }, 0),
+      amount: i.total ?? i.jobIds.reduce((t, id) => { const j = s.job[id]; return j?.docket ? t + priceDocket(j, s.asset[j.assetId]).total : t }, 0),
     }))
-    const overdue = [...overdueInv, ...priorBalances.filter((p) => p.status === 'overdue')]
     const overdueValue = overdue.reduce((t, i) => t + i.amount, 0)
     const oldest = overdue.reduce((m, i) => Math.max(m, -daysUntil(i.due)), 0)
 
@@ -68,7 +66,7 @@ export default function Today() {
     live.filter((j) => !j.assetId && j.date >= TODAY).forEach((j) => att.push({ tone: 'red', Icon: CalendarX, href: `#job-${j.id}`,
       t: `${j.id} has no crane or operator`, sub: `${j.title}, ${s.customer[j.customerId]?.name}, ${fmtDay(j.date)}`, cta: 'Allocate' }))
     s.enquiries.filter((e) => e.status === 'new').forEach((e) => att.push({ tone: 'orange', Icon: Inbox, href: '#enquiries',
-      t: `New enquiry from ${e.name}`, sub: `${e.liftType}, ${e.where}`, cta: 'Reply' }))
+      t: `New enquiry from ${e.name}`, sub: [e.liftType, e.where].filter(Boolean).join(', '), cta: 'Reply' }))
     s.crew.forEach((p) => {
       const bad = p.tickets.filter((t) => t.exp && expiryState(t.exp).state !== 'ok')
       if (!bad.length) return
@@ -144,7 +142,7 @@ export default function Today() {
       <div className="page-head today-head">
         <div className="ph-main">
           <nav className="bc" aria-label="Breadcrumb"><b>Home</b><span aria-hidden="true">/</span><span>Dashboard</span></nav>
-          <div className="ph-title"><h1>Good {part}, Daniel</h1></div>
+          <div className="ph-title"><h1>Good {part}, {s.me.name.split(' ')[0]}</h1></div>
           <p>{fmtDay(TODAY, { weekday: 'long', day: 'numeric', month: 'long' })}. {pl(data.today.length, 'job')} today, {onSite} on site now.</p>
         </div>
         <div className="row ph-actions hide-phone">

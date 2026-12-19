@@ -20,14 +20,14 @@ function ticketLabel(t) {
 }
 
 const ASSET_ITEMS = [
-  { field: 'annualDue', label: 'annual inspection', type: 'Annual inspection', action: 'Book inspection', ref: (a) => a.plantReg },
-  { field: 'craneSafe', label: 'CraneSafe', type: 'CraneSafe assessment', action: 'Book inspection', ref: (a) => `CS ${a.code}-${a.year}` },
-  { field: 'regoExpiry', label: 'registration', type: 'Registration', action: 'Book renewal', ref: (a) => a.rego },
-  { field: 'plantRegExpiry', label: 'plant registration', type: 'Plant registration', action: 'Book renewal', ref: (a) => a.plantReg },
+  { field: 'annualDue', label: 'annual inspection', type: 'Annual inspection', action: 'Record inspection', ref: (a) => a.plantReg },
+  { field: 'craneSafe', label: 'CraneSafe', type: 'CraneSafe assessment', action: 'Record inspection', ref: () => '' },
+  { field: 'regoExpiry', label: 'registration', type: 'Registration', action: 'Record renewal', ref: (a) => a.rego },
+  { field: 'plantRegExpiry', label: 'plant registration', type: 'Plant registration', action: 'Record renewal', ref: (a) => a.plantReg },
 ]
 
 const CHECKS = [
-  ['Licence class per crane', 'CN for the Frannas, C6 for the Tadano, CV and HR for the HIAB, WP for the boom lift.'],
+  ['Licence class per crane', 'Each machine lists the licence classes its operator must hold, such as CN for a Franna or C6 for a 60 tonne slewing crane.'],
   ['Licence expiry', 'An expired high risk work licence blocks the booking. Under 30 days shows a warning.'],
   ['Annual inspection', 'A crane past its annual inspection cannot be booked.'],
   ['Registration', 'Expired rego blocks the crane or truck from going out.'],
@@ -43,8 +43,7 @@ export default function Compliance() {
   const s = useStore()
   const [filter, setFilter] = useState('action')
   const [book, setBook] = useState(null)
-  const [form, setForm] = useState({ date: addDays(TODAY, 3), note: '' })
-  const [recorded, setRecorded] = useState({})
+  const [form, setForm] = useState({ date: TODAY, next: '', note: '' })
 
   const items = useMemo(() => {
     const r = []
@@ -72,18 +71,20 @@ export default function Compliance() {
   const noSwms = upcoming.filter((j) => !j.swms)
   const pending = upcoming.filter((j) => (j.permits || []).some((p) => /pending/i.test(p)))
 
-  const openBook = (it) => { setForm({ date: addDays(TODAY, it.days < 0 ? 2 : Math.min(14, Math.max(2, it.days - 7))), note: '' }); setBook(it) }
-  const newDue = book ? plusYear(book.due > form.date ? book.due : form.date) : null
+  const openBook = (it) => { setForm(it.kind === 'asset' ? { date: TODAY, next: plusYear(TODAY), note: '' } : { date: addDays(TODAY, 3), note: '' }); setBook(it) }
+  const newDue = form.next
   const save = () => {
     if (book.kind === 'asset') {
       const patch = { [book.field]: newDue }
       if (book.field === 'annualDue') patch.annual = form.date
-      s.updateAsset(book.asset.id, patch, `${book.name} booked for ${fmtFull(form.date)}${form.note ? ` (${form.note})` : ''}. Next due ${fmtFull(newDue)}`)
-      s.notify(`${book.asset.name}: ${book.type.toLowerCase()} booked. Next due ${fmtFull(newDue)}`)
+      s.updateAsset(book.asset.id, patch, `${book.name} done ${fmtFull(form.date)}${form.note ? ` (${form.note})` : ''}. Next due ${fmtFull(newDue)}`)
+      s.notify(`${book.asset.name}: ${book.type.toLowerCase()} recorded. Next due ${fmtFull(newDue)}`)
     } else {
-      setRecorded((r) => ({ ...r, [book.key]: form.date }))
-      s.log(`Renewal booked: ${book.name}, ${fmtFull(form.date)}${form.note ? ` (${form.note})` : ''}`)
-      s.notify(`Renewal recorded for ${book.person.name} in the demo. Nothing was sent to SafeWork SA`)
+      // Remember the renewal booking on the ticket. The licence stays flagged until the new card is entered.
+      const p = s.person[book.person.id]
+      s.updatePerson(p.id, { tickets: p.tickets.map((x) => (x.t === book.ticket.t ? { ...x, renewal: form.date } : x)) },
+        `Renewal booked: ${book.name}, ${fmtFull(form.date)}${form.note ? ` (${form.note})` : ''}`)
+      s.notify(`Renewal booked for ${book.person.name}`)
     }
     setBook(null)
   }
@@ -119,7 +120,7 @@ export default function Compliance() {
               <tbody>
                 {shown.map((it) => {
                   const e = expiryState(it.due)
-                  const rec = recorded[it.key]
+                  const rec = it.ticket?.renewal
                   return (
                     <tr key={it.key} className={`comp-${e.state}`}>
                       <td className="comp-item">
@@ -148,7 +149,7 @@ export default function Compliance() {
             <ol className="comp-checks">
               {CHECKS.map(([t, d]) => <li key={t}><CheckCircle2 size={16} /><div><b>{t}</b><span>{d}</span></div></li>)}
             </ol>
-            <p className="comp-note">Licence classes and renewal rules here are a starting point for the demo. Confirm SA high risk work licence requirements with SafeWork SA.</p>
+            <p className="comp-note">Licence classes and renewal rules here are a guide. Confirm SA high risk work licence requirements with SafeWork SA.</p>
           </Card>
 
           <Card title={<span className="row" style={{ gap: 8 }}><FileWarning size={17} className="comp-orange" />Job paperwork</span>}>
@@ -175,18 +176,23 @@ export default function Compliance() {
 
       {book && (
         <Modal title={book.action} onClose={() => setBook(null)}
-          foot={<><button className="btn" onClick={() => setBook(null)}>Cancel</button><button className="btn primary" onClick={save} disabled={!form.date}>Save booking</button></>}>
+          foot={<><button className="btn" onClick={() => setBook(null)}>Cancel</button><button className="btn primary" onClick={save} disabled={!form.date || (book.kind === 'asset' && !form.next)}>Save</button></>}>
           <div className="comp-mhead"><b>{book.name}</b><span className="small muted">{book.type}, {book.ref}, due {fmtFull(book.due)}</span><ExpiryBadge date={book.due} /></div>
-          <Field label={book.kind === 'asset' && book.action === 'Book inspection' ? 'Inspection date' : 'Renewal date'}>
-            <input className="input" type="date" value={form.date} min={TODAY} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
-          </Field>
+          {book.kind === 'asset' ? (
+            <div className="form-grid">
+              <Field label="Date it was done"><input className="input" type="date" value={form.date} max={TODAY} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, next: e.target.value ? plusYear(e.target.value) : f.next }))} /></Field>
+              <Field label="Next due"><input className="input" type="date" value={form.next} onChange={(e) => setForm((f) => ({ ...f, next: e.target.value }))} /></Field>
+            </div>
+          ) : (
+            <Field label="Renewal booked for"><input className="input" type="date" value={form.date} min={TODAY} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></Field>
+          )}
           <Field label="Note">
             <textarea className="input" value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-              placeholder={book.kind === 'asset' ? 'e.g. Booked with the inspector, crane at the yard from 7am' : 'e.g. Renewal paperwork lodged, assessor booked'} />
+              placeholder={book.kind === 'asset' ? 'e.g. Inspector and report number' : 'e.g. Renewal paperwork lodged, assessor booked'} />
           </Field>
           {book.kind === 'asset'
-            ? <Alert tone="blue">In the demo, saving marks it done on that date, so the next due date becomes <b>{fmtFull(newDue)}</b> and the crane clears on the board.</Alert>
-            : <Alert tone="blue">The renewal is recorded against {book.person.name} for the demo. Demo: nothing is sent to SafeWork SA. The licence stays flagged until the new card details are entered.</Alert>}
+            ? <Alert tone="blue">Only record this once it has actually been done. The next due date becomes <b>{newDue ? fmtFull(newDue) : 'not set'}</b> and the crane clears on the board.</Alert>
+            : <Alert tone="blue">This notes the booking against {book.person.name}. The licence stays flagged until the new card’s expiry is entered on <a href={book.href}>their crew page</a>.</Alert>}
         </Modal>
       )}
     </div>

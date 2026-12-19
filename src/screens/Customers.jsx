@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Search, Phone, Mail, MapPin, Plus, FileText, AlertTriangle, Save } from 'lucide-react'
 import { useStore, go } from '../store.jsx'
-import { priorBalances, TODAY } from '../data.js'
+import { TODAY } from '../data.js'
 import { money, fmtDay, dayLabel, time12, daysUntil, priceDocket } from '../logic.js'
-import { PageHead, Card, Stat, Badge, StatusBadge, Alert, Field, Empty, Views, SortTh, sortRows } from '../ui.jsx'
+import { PageHead, Card, Stat, Badge, StatusBadge, Alert, Field, Empty, Views, SortTh, sortRows, Modal } from '../ui.jsx'
 import { quotePrice } from './Enquiries.jsx'
 import { jobValue } from './Jobs.jsx'
 import './Customers.css'
@@ -19,11 +19,10 @@ function invoiceTotal(s, inv) {
   }, 0)
 }
 
-// Everything a customer owes: unpaid invoices plus older balances.
+// Everything a customer owes: their unpaid invoices.
 function accountOf(s, c) {
   const invs = s.invoices.filter((i) => i.customerId === c.id).map((i) => ({ ...i, amount: invoiceTotal(s, i), prior: false }))
-  const prior = priorBalances.filter((p) => p.customerId === c.id && !s.invoices.some((i) => i.id === p.id)).map((p) => ({ ...p, prior: true }))
-  const all = [...invs, ...prior].sort((a, b) => b.issued.localeCompare(a.issued))
+  const all = [...invs].sort((a, b) => b.issued.localeCompare(a.issued))
   const unpaid = all.filter((i) => !['paid', 'void', 'draft'].includes(i.status))
   const owing = unpaid.reduce((t, i) => t + i.amount, 0)
   const overdue = unpaid.filter((i) => i.status === 'overdue' || (i.due && i.due < TODAY))
@@ -43,6 +42,7 @@ function CustomerList() {
   const s = useStore()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all')
+  const [adding, setAdding] = useState(false)
   const rows = useMemo(() => s.customers.map((c) => ({ c, acc: accountOf(s, c) })), [s.customers, s.invoices, s.jobs, s.assets])
   const t = q.trim().toLowerCase()
   const shown = rows
@@ -58,8 +58,10 @@ function CustomerList() {
   return (
     <>
       <PageHead title="Customers" sub="Sites, contacts, jobs and what each one owes.">
+        <button className="btn" onClick={() => setAdding(true)}><Plus size={15} />Add customer</button>
         <button className="btn primary" onClick={() => go('quote', 'new')}><Plus size={15} />New quote</button>
       </PageHead>
+      {adding && <CustomerForm onClose={() => setAdding(false)} />}
       <div className="grid g4 cus-stats">
         <Stat k="Customers" v={rows.length} d={`${active} active in the last 60 days`} />
         <Stat k="Owing to you" v={money(totalOwing)} d="Unpaid invoices inc GST" />
@@ -125,6 +127,7 @@ function CustomerDetail({ id }) {
   const [note, setNote] = useState('')
   const [notes, setNotes] = useState(c?.notes || '')
   const [tab, setTab] = useState('overview')
+  const [edit, setEdit] = useState(false)
   if (!c) return (
     <>
       <PageHead title="Customer not found" crumb={{ href: '#customers', label: 'Customers' }} />
@@ -161,8 +164,10 @@ function CustomerDetail({ id }) {
       <PageHead crumb={{ href: '#customers', label: 'Customers' }} title={c.name} badge={acc.overLimit ? <Badge tone="red">Over limit</Badge> : acc.overdue.length ? <Badge tone="red">Overdue</Badge> : <Badge tone="green">Account OK</Badge>}
         sub={<>{c.type}, customer since {c.since}, {c.terms}</>}>
         {c.contacts[0] && <a className="btn" href={tel(c.contacts[0].phone)}><Phone size={15} />Call {c.contacts[0].name.split(' ')[0]}</a>}
+        <button className="btn" onClick={() => setEdit(true)}>Edit</button>
         <button className="btn primary" onClick={() => go('quote', 'for-' + c.id)}><FileText size={15} />New quote</button>
       </PageHead>
+      {edit && <CustomerForm customer={c} onClose={() => setEdit(false)} />}
 
       {acc.overLimit && <div className="cus-alert"><Alert tone="red"><b>Over credit limit.</b> {money(acc.owing)} owing against a {money(c.creditLimit)} limit. Talk to accounts before booking more work.</Alert></div>}
       {acc.overdue.length > 0 && <div className="cus-alert"><Alert tone="amber"><b>{money(acc.overdueAmt)} overdue</b> on {acc.overdue.map((i) => i.id).join(', ')}. Oldest due {fmtDay(acc.overdue.map((i) => i.due).sort()[0])}.</Alert></div>}
@@ -289,8 +294,9 @@ function CustomerDetail({ id }) {
         </div>
 
         <aside className="stack rec-side">
-          <Card title="Contacts">
+          <Card title="Contacts" action={<button className="btn sm" onClick={() => setEdit(true)}>Edit</button>}>
             <div className="list">
+              {c.contacts.length === 0 && <div className="card-body small muted">No contacts yet.</div>}
               {c.contacts.map((ct) => (
                 <div key={ct.name + ct.role} className="li cus-contact">
                   <div className="grow">
@@ -335,5 +341,48 @@ function CustomerDetail({ id }) {
         </aside>
       </div>
     </>
+  )
+}
+
+const TERMS = ['Pay on completion', '7 days', '14 days', '30 days', '30 days EOM']
+
+// Add a customer or edit their details and contacts. Invoices and statements
+// go to the contact whose role mentions "Accounts", otherwise the first contact.
+function CustomerForm({ customer, onClose }) {
+  const s = useStore()
+  const [f, setF] = useState({ name: customer?.name || '', type: customer?.type || '', terms: customer?.terms || TERMS[0], creditLimit: customer?.creditLimit || 0 })
+  const [contacts, setContacts] = useState(() => (customer?.contacts.length ? customer.contacts.map((x) => ({ ...x })) : [{ name: '', role: '', phone: '', email: '' }]))
+  const [busy, setBusy] = useState(false)
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const setC = (i, k) => (e) => setContacts((list) => list.map((x, n) => (n === i ? { ...x, [k]: e.target.value } : x)))
+  const save = async () => {
+    const doc = { name: f.name.trim(), type: f.type.trim() || 'Customer', terms: f.terms, creditLimit: Number(f.creditLimit) || 0,
+      contacts: contacts.map((x) => ({ name: x.name.trim(), role: x.role.trim() || 'Contact', phone: x.phone.trim(), email: x.email.trim() })).filter((x) => x.name) }
+    if (customer) { s.updateCustomer(customer.id, doc); s.log(`${doc.name} details updated`); s.notify(`${doc.name} saved`); onClose(); return }
+    setBusy(true)
+    const id = await s.addCustomer({ ...doc, since: TODAY.slice(0, 4), sites: [], notes: '' })
+    setBusy(false)
+    if (id) { s.log(`Customer ${doc.name} added`); s.notify(`${doc.name} added`); onClose(); go('customer', id) }
+  }
+  return (
+    <Modal wide title={customer ? `Edit ${customer.name}` : 'Add a customer'} onClose={onClose}
+      foot={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.name.trim() || busy} onClick={save}>{customer ? 'Save' : 'Add customer'}</button></>}>
+      <div className="form-grid">
+        <Field label="Customer or company name"><input className="input" value={f.name} onChange={set('name')} /></Field>
+        <Field label="Type of business"><input className="input" value={f.type} onChange={set('type')} placeholder="e.g. Builder, Pool installer, Private" /></Field>
+        <Field label="Payment terms"><select className="input" value={f.terms} onChange={set('terms')}>{[...new Set([...TERMS, f.terms])].map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Credit limit ($, 0 for none)"><input className="input" type="number" min="0" step="500" value={f.creditLimit} onChange={set('creditLimit')} /></Field>
+      </div>
+      <div className="lab" style={{ fontSize: 13, fontWeight: 600 }}>Contacts</div>
+      {contacts.map((x, i) => (
+        <div key={i} className="form-grid">
+          <Field label="Name"><input className="input" value={x.name} onChange={setC(i, 'name')} /></Field>
+          <Field label="Role (use “Accounts” for who gets invoices)"><input className="input" value={x.role} onChange={setC(i, 'role')} /></Field>
+          <Field label="Mobile"><input className="input" type="tel" value={x.phone} onChange={setC(i, 'phone')} /></Field>
+          <Field label="Email"><input className="input" type="email" value={x.email} onChange={setC(i, 'email')} /></Field>
+        </div>
+      ))}
+      <div><button className="btn sm" onClick={() => setContacts((l) => [...l, { name: '', role: '', phone: '', email: '' }])}><Plus size={14} />Add another contact</button></div>
+    </Modal>
   )
 }

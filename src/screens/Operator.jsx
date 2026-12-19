@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Phone, Truck, HardHat, Camera, ChevronLeft, ChevronRight, CheckCircle2, AlertTriangle,
-  MessageSquare, Navigation, Coffee, FileSignature, Weight, FileText, Users, Check, Play, IdCard, ClipboardCheck } from 'lucide-react'
+  MessageSquare, Navigation, Coffee, FileSignature, Weight, FileText, Users, Check, Play, IdCard, ClipboardCheck, LogOut } from 'lucide-react'
 import logo from '../assets/logo.webp'
-import { useStore, go } from '../store.jsx'
+import { useStore, go, sendResult } from '../store.jsx'
+import { supa } from '../supa.js'
+import { docketEmail } from '../emails.js'
 import { TODAY, company, preStartItems, ticketTypes } from '../data.js'
 import { dayLabel, fmtLong, time12, toMin, docketHours, daysUntil } from '../logic.js'
-import { StatusBadge, ExpiryBadge, Avatar, Alert, SignaturePad } from '../ui.jsx'
+import { StatusBadge, ExpiryBadge, Avatar, Alert, SignaturePad, Photos } from '../ui.jsx'
 import './Operator.css'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -14,6 +16,16 @@ const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMin
 const fromMin = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}` }
 const dur = (mins) => { mins = Math.max(0, Math.round(mins)); const h = Math.floor(mins / 60); return h ? `${h}h ${pad(mins % 60)}m` : `${mins}m` }
 const first = (name = '') => name.split(' ')[0]
+// Phone photos are large. Scale to 1600px on the long side before uploading.
+async function shrink(file) {
+  try {
+    const img = await createImageBitmap(file)
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height))
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+    return await new Promise((res) => c.toBlob((b) => res(b || file), 'image/jpeg', 0.82))
+  } catch { return file }
+}
 const mapsUrl = (addr) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr + ', SA')}`
 const telUrl = (p = '') => `tel:${p.replace(/\s/g, '')}`
 
@@ -29,14 +41,16 @@ function useTick(ms = 15000) {
 export default function Operator({ param }) {
   const s = useStore()
   const paramJob = param ? s.job[param] : null
-  const [opId, setOpId] = useState(() => paramJob ? (paramJob.operatorId || paramJob.dogmanId || 'P1') : 'P1')
+  // Crew see their own jobs. The office can look at the app as any crew member.
+  const [pick, setOpId] = useState(() => (paramJob ? paramJob.operatorId || paramJob.dogmanId : null) || s.crew[0]?.id || '')
+  const opId = s.office ? pick : s.me.crew_id || ''
   const scrollRef = useRef(null)
 
   // Opening a job link straight from the office switches to the person on that job.
   useEffect(() => {
     if (paramJob) {
       const mine = paramJob.operatorId === opId || paramJob.dogmanId === opId
-      if (!mine && (paramJob.operatorId || paramJob.dogmanId)) setOpId(paramJob.operatorId || paramJob.dogmanId)
+      if (s.office && !mine && (paramJob.operatorId || paramJob.dogmanId)) setOpId(paramJob.operatorId || paramJob.dogmanId)
     }
   }, [param]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -49,23 +63,26 @@ export default function Operator({ param }) {
 
   return (
     <div className="op-wrap">
-      <aside className="op-note">
-        <img src={logo} alt="Craneworx crane hire service" />
-        <p className="display op-note-title">This is what {first(me?.name) || 'Sam'} sees on their phone</p>
-        <p>Jobs for today and tomorrow, the job sheet, the pre-start check, an on-site timer and a docket the customer signs with a finger. The office sees each step as it happens.</p>
-        <p className="op-note-tip">Open this page on a phone for the real feel. Nothing here sends texts or emails.</p>
-        <a className="op-back" href="#today">← Back to the office</a>
-      </aside>
+      {s.office && (
+        <aside className="op-note">
+          <img src={logo} alt="Craneworx crane hire service" />
+          <p className="display op-note-title">This is what {first(me?.name) || 'the crew'} sees on their phone</p>
+          <p>Jobs for today and tomorrow, the job sheet, the pre-start check, an on-site timer and a docket the customer signs with a finger. The office sees each step as it happens.</p>
+          <p className="op-note-tip">Each crew member signs in with their own login and only sees their own jobs. Add logins in Settings.</p>
+          <a className="op-back" href="#today">← Back to the office</a>
+        </aside>
+      )}
 
       <div className="op-phone">
         <div className="op-scroll" ref={scrollRef}>
           <header className="op-head">
             {job ? (
               <a className="op-icon" href="#operator" aria-label="Back to my jobs"><ChevronLeft size={24} /></a>
-            ) : <a className="op-icon op-only-phone" href="#today" aria-label="Back to the office"><ChevronLeft size={24} /></a>}
+            ) : s.office ? <a className="op-icon op-only-phone" href="#today" aria-label="Back to the office"><ChevronLeft size={24} /></a> : null}
             <img src={logo} alt="Craneworx" className="op-logo" />
             <div className="op-grow" />
             {me && <Avatar name={me.name} o />}
+            {!s.office && <button className="op-icon" onClick={s.signOut} aria-label="Sign out" title="Sign out"><LogOut size={20} /></button>}
           </header>
 
           {job ? (
@@ -92,12 +109,13 @@ function MyJobs({ me, opId, setOpId, crew }) {
 
   return (
     <div className="op-body">
-      <label className="op-picker">
-        <span>Signed in as</span>
+      {!s.office && !me && <Alert tone="amber">Your login isn’t linked to a crew member yet. Ask the office to link it in Settings.</Alert>}
+      {s.office && <label className="op-picker">
+        <span>Viewing as</span>
         <select value={opId} onChange={(e) => setOpId(e.target.value)} aria-label="Crew member">
           {crew.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.role}</option>)}
         </select>
-      </label>
+      </label>}
 
       <h1 className="display op-h1">My jobs</h1>
       {groups.map((d) => {
@@ -225,9 +243,15 @@ function JobSheet({ job, me, live, setLive }) {
   const notes = [job.siteNotes, site?.notes, job.notes].filter(Boolean)
   const eta = fromMin(Math.max(nowMin() + (job.travel || 1) * 30, toMin(job.start) - 15))
 
-  const sendEta = () => {
-    setLive({ etaSent: nowHM(), eta }, `ETA text sent to ${contact?.name} (${customer?.name}) for ${job.id}`)
-    s.notify(`ETA text sent to ${first(contact?.name)} (demo: nothing was sent)`)
+  const etaMsg = (at) => `Hi ${first(contact?.name)}, ${first(me?.name)} from Craneworx here. I’m on the way with the ${asset?.name || 'crane'} and should be at ${job.address.split(',')[0]} about ${time12(at)}.`
+  const [sending, setSending] = useState(false)
+  const sendEta = async () => {
+    if (sending) return
+    setSending(true)
+    const r = await s.sendSms(contact?.phone || '', etaMsg(eta), job.id)
+    setSending(false)
+    if (r.ok) setLive({ etaSent: nowHM(), eta }, `ETA text sent to ${contact?.name} (${customer?.name}) for ${job.id}`)
+    s.notify(sendResult(r, 'Text', first(contact?.name) || 'the customer'), r.ok ? 'ok' : 'err')
   }
   const startTravel = () => {
     setLive({ step: 2, travelStart: nowHM() }, `${first(me?.name)} started travel to ${job.suburb} (${job.id})`)
@@ -260,7 +284,7 @@ function JobSheet({ job, me, live, setLive }) {
         <section className="op-card">
           <h3 className="op-card-h">The lift</h3>
           <dl className="op-kv">
-            <dt><Truck size={16} />Crane</dt><dd>{asset ? `${asset.name} (${asset.rego})` : 'Not allocated'}</dd>
+            <dt><Truck size={16} />Crane</dt><dd>{asset ? `${asset.name}${asset.rego ? ` (${asset.rego})` : ''}` : 'Not allocated'}</dd>
             <dt><Weight size={16} />Load</dt><dd>{job.load?.desc}<br /><b className="num">{(job.load?.weight || 0).toLocaleString('en-AU')} kg</b></dd>
             <dt><Navigation size={16} />Radius</dt><dd className="num">{job.load?.radius} m</dd>
             <dt><FileText size={16} />Lift plan</dt><dd>{job.liftPlan}{job.swms ? ', SWMS attached' : ', SWMS to come'}</dd>
@@ -300,11 +324,11 @@ function JobSheet({ job, me, live, setLive }) {
         </section>
 
         <section className="op-card">
-          <button className="op-btn op-btn-dark" onClick={sendEta}><MessageSquare size={20} />{live.etaSent ? 'Send ETA text again' : 'Send ETA text'}</button>
+          <button className="op-btn op-btn-dark" disabled={sending} onClick={sendEta}><MessageSquare size={20} />{sending ? 'Sending…' : live.etaSent ? 'Send ETA text again' : 'Send ETA text'}</button>
           {live.etaSent && (
             <div className="op-sent">
-              <div className="op-sub">Sent {time12(live.etaSent)} to {contact?.name}, <b>Demo: nothing was sent</b></div>
-              <p>“Hi {first(contact?.name)}, {first(me?.name)} from Craneworx here. I’m on the way with the {asset?.name || 'crane'} and should be at {job.address.split(',')[0]} about {time12(live.eta)}.”</p>
+              <div className="op-sub">Sent {time12(live.etaSent)} to {contact?.name}</div>
+              <p>“{etaMsg(live.eta)}”</p>
             </div>
           )}
         </section>
@@ -355,7 +379,7 @@ function PreStart({ job, me, live, setLive }) {
     <>
       <div className="op-body">
         <div className="op-sheet-head">
-          <div className="op-sub">{job.id}, {asset?.name}, {asset?.rego}</div>
+          <div className="op-sub">{[job.id, asset?.name, asset?.rego].filter(Boolean).join(', ')}</div>
           <h1 className="display op-h1">Pre-start check</h1>
           <p className="op-sub">Check each item before you drive or set up. A defect on a critical item stops the crane.</p>
           <div className="op-progress"><i style={{ width: `${(answered / preStartItems.length) * 100}%` }} /></div>
@@ -381,7 +405,7 @@ function PreStart({ job, me, live, setLive }) {
         </ul>
 
         {critical.length > 0 && pre.reported && (
-          <Alert tone="red"><b>Don't operate. Workshop notified.</b><br />The {asset?.name} is tagged out with {critical.length} critical defect{critical.length > 1 ? 's' : ''}. Call the yard and Daniel will sort a replacement crane.</Alert>
+          <Alert tone="red"><b>Don't operate. Workshop notified.</b><br />The {asset?.name} is tagged out with {critical.length} critical defect{critical.length > 1 ? 's' : ''}. Call the yard on {company.phone} to sort a replacement crane.</Alert>
         )}
         {critical.length > 0 && !pre.reported && allDone && (
           <Alert tone="amber">A critical item failed. Add a note and report it. You can't operate this crane until the workshop clears it.</Alert>
@@ -407,7 +431,6 @@ function PreStart({ job, me, live, setLive }) {
 function OnSite({ job, me, live, setLive }) {
   const s = useStore()
   useTick(15000)
-  const [urls, setUrls] = useState([])
   const fileRef = useRef(null)
   const [notes, setNotes] = useState(live.variations || '')
   const { contact } = contactFor(s, job)
@@ -422,13 +445,22 @@ function OnSite({ job, me, live, setLive }) {
     if (live.breakStart) setLive({ breakStart: null, breakMins: (live.breakMins || 0) + breakNow })
     else setLive({ breakStart: nowHM() })
   }
-  const addPhotos = (e) => {
+  const [uploading, setUploading] = useState(false)
+  const addPhotos = async (e) => {
     const files = [...(e.target.files || [])]
-    if (!files.length) return
-    const next = [...urls, ...files.map((f) => URL.createObjectURL(f))]
-    setUrls(next)
-    setLive({ photos: (live.photos || 0) + files.length })
     e.target.value = ''
+    if (!files.length) return
+    setUploading(true)
+    const saved = []
+    for (const f of files) {
+      const blob = await shrink(f)
+      const path = `${job.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
+      const { error } = await supa.storage.from('job-photos').upload(path, blob, { contentType: 'image/jpeg' })
+      if (error) { s.notify('A photo could not be uploaded. Check your signal and try again.', 'err'); break }
+      saved.push(path)
+    }
+    setUploading(false)
+    if (saved.length) setLive({ photoPaths: [...(live.photoPaths || []), ...saved], photos: (live.photos || 0) + saved.length })
   }
   const finish = () => setLive({ step: 4, variations: notes, breakStart: null, breakMins: Math.round(breakMins) })
   const photoCount = live.photos || 0
@@ -474,13 +506,8 @@ function OnSite({ job, me, live, setLive }) {
         <section className="op-card">
           <h3 className="op-card-h"><Camera size={18} />Site photos</h3>
           <input ref={fileRef} className="op-file" type="file" accept="image/*" capture="environment" multiple onChange={addPhotos} aria-label="Take site photos" />
-          <button className="op-btn op-btn-line" onClick={() => fileRef.current?.click()}><Camera size={20} />Take photo</button>
-          {photoCount > 0 && (
-            <div className="photo-grid op-photos">
-              {urls.map((u) => <div key={u}><img src={u} alt="Site photo" /></div>)}
-              {photoCount > urls.length && <div className="op-sub">{photoCount - urls.length} saved</div>}
-            </div>
-          )}
+          <button className="op-btn op-btn-line" disabled={uploading} onClick={() => fileRef.current?.click()}><Camera size={20} />{uploading ? 'Uploading…' : 'Take photo'}</button>
+          <Photos paths={live.photoPaths} className="photo-grid op-photos" />
           <p className="op-sub">{photoCount ? `${photoCount} photo${photoCount > 1 ? 's' : ''} attached to this job.` : 'Set-up, load and landed photos protect you if there is a damage claim.'}</p>
         </section>
       </div>
@@ -510,9 +537,14 @@ function Docket({ job, me, live, setLive }) {
 
   const submit = () => {
     const docket = { start: d.start, finish: d.finish, breaks: d.breaks, travelOut: d.travelOut, travelBack: d.travelBack,
-      signedBy: d.signedBy.trim(), signedAt: `${TODAY} ${nowHM()}`, photos: live.photos || 0, notes: d.notes.trim(), signature: sig }
+      signedBy: d.signedBy.trim(), signedAt: `${TODAY} ${nowHM()}`, photos: live.photos || 0, photoPaths: live.photoPaths || [], notes: d.notes.trim(), signature: sig }
     s.updateJob(job.id, { status: 'completed', docket, live: { ...live, step: 5 } }, `Docket ${job.id} signed by ${docket.signedBy}`)
     s.notify('Docket sent to the office')
+    // Copy to the customer, if we have an address for them and email is connected.
+    if (contact?.email) {
+      const m = docketEmail({ job, asset, docket, hours: docketHours(docket), operator: s.person[job.operatorId]?.name })
+      s.sendEmail(contact.email, m.subject, m, job.id).then((r) => { if (r.ok) s.updateJob(job.id, { docketEmailedTo: contact.email }) })
+    }
   }
 
   return (
@@ -572,7 +604,7 @@ function Done({ job }) {
     <div className="op-body op-done">
       <div className="op-done-ic"><CheckCircle2 size={56} /></div>
       <h1 className="display op-h1">Docket sent to the office</h1>
-      <p>A PDF copy was emailed to {contact?.email || contact?.name} <span className="op-sub">(demo: nothing was sent)</span></p>
+      <p>{job.docketEmailedTo ? `A copy was emailed to ${job.docketEmailedTo}.` : 'The office has it now and can invoice from it.'}</p>
       <section className="op-card">
         <dl className="op-kv">
           <dt>Job</dt><dd>{job.id}, {job.title}</dd>
@@ -583,7 +615,6 @@ function Done({ job }) {
         </dl>
         {d.signature && <img className="op-sig-img" src={d.signature} alt={`Signature of ${d.signedBy}`} />}
       </section>
-      <p className="op-sub">The office can invoice this straight away from Dockets and invoices.</p>
       <button className="op-btn op-btn-primary" onClick={() => go('operator')}>Back to my jobs</button>
     </div>
   )
