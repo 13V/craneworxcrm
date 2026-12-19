@@ -4,6 +4,7 @@ import { useStore } from '../store.jsx'
 import { TODAY, ymd, ticketTypes } from '../data.js'
 import { money, parseDay, fmtDay, time12, toMin, expiryState, priceEstimate, priceDocket, docketHours, daysUntil } from '../logic.js'
 import { PageHead, Card, Stat, Badge, StatusBadge, Avatar, Empty } from '../ui.jsx'
+import { AskHome } from '../Assistant.jsx'
 import './Today.css'
 
 const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return ymd(d) }
@@ -139,6 +140,7 @@ export default function Today() {
 
   return (
     <div className="stack today" style={{ gap: 18 }}>
+      <AskHome />
       <div className="page-head today-head">
         <div className="ph-main">
           <nav className="bc" aria-label="Breadcrumb"><b>Home</b><span aria-hidden="true">/</span><span>Dashboard</span></nav>

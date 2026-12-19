@@ -60,3 +60,23 @@
 }
 @media (prefers-reduced-motion: reduce) { .ai-panel, .ai-fab, .ai-msg, .ai-scrim { transition: none; animation: none } .ai-dots i { animation: none } }
 @media print { .ai-fab, .ai-panel, .ai-scrim { display: none } }
+
+/* The assistant as the first section of the home page */
+.ai-home { position: relative; overflow: hidden; padding: 20px 22px 18px; border-radius: 16px; color: #e9eef2;
+  background: radial-gradient(90% 140% at 100% 0%, rgb(232 103 12 / .28) 0%, transparent 55%), radial-gradient(120% 160% at 0% 0%, #34485c 0%, #1c2834 62%);
+  box-shadow: 0 14px 36px rgb(16 24 40 / .18), inset 0 1px 0 rgb(255 255 255 / .08) }
+.ai-home-top { display: flex; align-items: center; gap: 14px; margin-bottom: 14px }
+.ai-home-top .ai-mark { width: 40px; height: 40px; border-radius: 12px }
+.ai-home h2 { margin: 0; font: 650 20px/1.25 var(--body); color: #fff; letter-spacing: -.01em; text-wrap: balance }
+.ai-home-top p { margin: 3px 0 0; font-size: 13.5px; color: #a9b8c5 }
+.ai-home .ai-form { margin: 0; padding: 8px 8px 8px 18px; border-radius: 18px; border-color: transparent; box-shadow: 0 8px 24px rgb(0 0 0 / .22) }
+.ai-home .ai-form:focus-within { border-color: var(--orange); box-shadow: 0 0 0 3px rgb(232 103 12 / .35), 0 8px 24px rgb(0 0 0 / .22) }
+.ai-home .ai-form textarea { font-size: 16px; padding: 9px 0 }
+.ai-home .ai-send { width: 42px; height: 42px; border-radius: 13px }
+.ai-home-thread { display: flex; flex-direction: column; gap: 12px; max-height: min(460px, 55vh); overflow-y: auto; margin-bottom: 14px; padding: 14px; border-radius: 14px; background: var(--panel-2); color: var(--ink); scrollbar-width: thin }
+.ai-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+.ai-chips button { padding: 7px 13px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .16); background: rgb(255 255 255 / .07); color: #e3eaf0; font: 500 13px var(--body); cursor: pointer; transition: background .15s, border-color .15s, transform .15s }
+.ai-chips button:hover { background: rgb(255 255 255 / .14); border-color: rgb(255 255 255 / .34); transform: translateY(-1px) }
+.ai-home .ai-note { margin: 12px 0 0; background: rgb(255 177 32 / .16); color: #ffd58a }
+@media (max-width: 760px) { .ai-home { padding: 16px 14px 14px; border-radius: 14px } .ai-home h2 { font-size: 17px } .ai-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px } .ai-chips button { white-space: nowrap } }
+@media print { .ai-home { display: none } }

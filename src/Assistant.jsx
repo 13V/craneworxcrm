@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, X, ArrowUp, Square, RotateCcw } from 'lucide-react'
 import { useStore } from './store.jsx'
 import { ask } from './supa.js'
@@ -56,27 +56,17 @@ function Answer({ text }) {
   return out
 }
 
-export default function Assistant() {
-  const s = useStore()
-  const [open, setOpen] = useState(false)
+const Chat = createContext(null)
+// One conversation shared by the home page section and the floating panel.
+export function AskProvider({ children }) {
   const [msgs, setMsgs] = useState([])
-  const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const stop = useRef(null), end = useRef(null), box = useRef(null)
-
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs, open])
-  useEffect(() => { if (open) { s.reloadLinks(); box.current?.focus() } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!open) return
-    const esc = (e) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc)
-  }, [open])
-
+  const stop = useRef(null)
   const send = async (q) => {
-    const question = (q ?? text).trim()
+    const question = (q || '').trim()
     if (!question || busy) return
     const history = [...msgs.filter((m) => !m.failed), { role: 'user', content: question }]
-    setMsgs([...history, { role: 'assistant', content: '' }]); setText(''); setBusy(true)
+    setMsgs([...history, { role: 'assistant', content: '' }]); setBusy(true)
     const ctl = new AbortController(); stop.current = ctl
     const patch = (fn) => setMsgs((all) => all.map((m, i) => (i === all.length - 1 ? fn(m) : m)))
     try {
@@ -89,17 +79,76 @@ export default function Assistant() {
     }
     setBusy(false); stop.current = null
   }
+  const reset = () => { stop.current?.abort(); setMsgs([]) }
+  const value = useMemo(() => ({ msgs, busy, send, reset, halt: () => stop.current?.abort() }), [msgs, busy]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <Chat.Provider value={value}>{children}</Chat.Provider>
+}
+
+function Thread({ msgs }) {
+  return msgs.map((m, i) => (
+    <div key={i} className={`ai-msg ${m.role}${m.failed ? ' failed' : ''}`}>
+      {m.role === 'user' ? m.content : m.content ? <Answer text={m.content} /> : <span className="ai-dots"><i /><i /><i /></span>}
+    </div>
+  ))
+}
+function AskBox({ chat, placeholder, inputRef }) {
+  const [text, setText] = useState('')
+  const go = () => { if (text.trim() && !chat.busy) { chat.send(text); setText('') } }
+  return (
+    <form className="ai-form" onSubmit={(e) => { e.preventDefault(); go() }}>
+      <textarea ref={inputRef} rows={1} value={text} placeholder={placeholder} aria-label="Your question"
+        onChange={(e) => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px` }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go() } }} />
+      {chat.busy ? <button type="button" className="ai-send" onClick={chat.halt} aria-label="Stop"><Square size={14} fill="currentColor" /></button>
+        : <button className="ai-send" disabled={!text.trim()} aria-label="Send"><ArrowUp size={18} /></button>}
+    </form>
+  )
+}
+
+// The assistant as the first thing on the home page.
+export function AskHome() {
+  const s = useStore(), chat = useContext(Chat)
+  const scroller = useRef(null)
+  useEffect(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight }, [chat.msgs])
+  const first = (s.me.name || '').split(' ')[0]
+  return (
+    <section className="ai-home" aria-label="Ask about the business">
+      <div className="ai-home-top">
+        <span className="ai-mark"><Sparkles size={18} /></span>
+        <div className="grow"><h2>{first ? `${first}, ask` : 'Ask'} anything about the business</h2><p>Jobs, money, crew and cranes, answered from your live records.</p></div>
+        {chat.msgs.length > 0 && <button type="button" className="ai-ic" onClick={chat.reset} title="Start again" aria-label="Start again"><RotateCcw size={16} /></button>}
+      </div>
+      {chat.msgs.length > 0 && <div className="ai-home-thread" ref={scroller}><Thread msgs={chat.msgs} /></div>}
+      <AskBox chat={chat} placeholder="Ask about jobs, money, crew, cranes…" />
+      {chat.msgs.length === 0 && <div className="ai-chips">{IDEAS.map((q) => <button type="button" key={q} onClick={() => chat.send(q)}>{q}</button>)}</div>}
+      {s.ai === false && <div className="ai-note">Not connected yet. It needs an Anthropic API key added in Supabase before it can answer.</div>}
+    </section>
+  )
+}
+
+export default function Assistant({ fab = true }) {
+  const s = useStore(), chat = useContext(Chat), { msgs } = chat
+  const [open, setOpen] = useState(false)
+  const end = useRef(null), box = useRef(null)
+
+  useEffect(() => { if (open) end.current?.scrollIntoView({ block: 'end' }) }, [msgs, open])
+  useEffect(() => { if (open) { s.reloadLinks(); box.current?.focus() } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return
+    const esc = (e) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc)
+  }, [open])
   const first = (s.me.name || '').split(' ')[0]
 
   return (
     <>
-      <button className={`ai-fab${open ? ' hide' : ''}`} onClick={() => setOpen(true)} aria-label="Ask the assistant"><Sparkles size={18} /><span>Ask</span></button>
+      <button className={`ai-fab${open || !fab ? ' hide' : ''}`} onClick={() => setOpen(true)} aria-label="Ask the assistant"><Sparkles size={18} /><span>Ask</span></button>
       {open && <div className="ai-scrim" onClick={() => setOpen(false)} />}
       <section className={`ai-panel${open ? ' open' : ''}`} aria-label="Assistant" aria-hidden={!open} inert={!open}>
         <header className="ai-head">
           <span className="ai-mark"><Sparkles size={16} /></span>
           <div className="grow"><b>Ask Craneworx</b><small>Answers from your live jobs, invoices, crew and fleet</small></div>
-          {msgs.length > 0 && <button className="ai-ic" onClick={() => { stop.current?.abort(); setMsgs([]) }} title="Start again" aria-label="Start again"><RotateCcw size={16} /></button>}
+          {msgs.length > 0 && <button className="ai-ic" onClick={chat.reset} title="Start again" aria-label="Start again"><RotateCcw size={16} /></button>}
           <button className="ai-ic" onClick={() => setOpen(false)} aria-label="Close"><X size={18} /></button>
         </header>
         <div className="ai-body">
@@ -109,22 +158,12 @@ export default function Assistant() {
               <h3>{first ? `G’day ${first}.` : 'G’day.'} What do you want to know?</h3>
               <p>Ask in your own words. It reads the records, it can’t change anything.</p>
               {s.ai === false && <div className="ai-note">Not connected yet. It needs an Anthropic API key added in Supabase before it can answer.</div>}
-              <div className="ai-ideas">{IDEAS.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div>
+              <div className="ai-ideas">{IDEAS.map((q) => <button key={q} onClick={() => chat.send(q)}>{q}</button>)}</div>
             </div>
-          ) : msgs.map((m, i) => (
-            <div key={i} className={`ai-msg ${m.role}${m.failed ? ' failed' : ''}`}>
-              {m.role === 'user' ? m.content : m.content ? <Answer text={m.content} /> : <span className="ai-dots"><i /><i /><i /></span>}
-            </div>
-          ))}
+          ) : <Thread msgs={msgs} />}
           <div ref={end} />
         </div>
-        <form className="ai-form" onSubmit={(e) => { e.preventDefault(); send() }}>
-          <textarea ref={box} rows={1} value={text} placeholder="Ask about jobs, money, crew, cranes…" aria-label="Your question"
-            onChange={(e) => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px` }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
-          {busy ? <button type="button" className="ai-send" onClick={() => stop.current?.abort()} aria-label="Stop"><Square size={14} fill="currentColor" /></button>
-            : <button className="ai-send" disabled={!text.trim()} aria-label="Send"><ArrowUp size={18} /></button>}
-        </form>
+        <AskBox chat={chat} inputRef={box} placeholder="Ask about jobs, money, crew, cranes…" />
       </section>
     </>
   )

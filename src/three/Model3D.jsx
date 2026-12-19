@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { buildModel, modelKey } from './models.js'
 
 // One WebGL renderer draws every model and the picture is copied onto each card's own canvas,
@@ -7,16 +8,25 @@ import { buildModel, modelKey } from './models.js'
 let shared = null
 function stage() {
   if (shared) return shared
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
   const scene = new THREE.Scene()
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a94a0, 1.5))
-  const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(6, 12, 8); scene.add(sun)
-  const fill = new THREE.DirectionalLight(0xdfe9f5, 0.7); fill.position.set(-8, 4, -6); scene.add(fill)
+  // A studio room for the paint, chrome and glass to reflect.
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.75; pmrem.dispose()
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a94a0, 0.55))
+  const sun = new THREE.DirectionalLight(0xfff4e6, 2.6); sun.position.set(7, 14, 9); sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 50 }); scene.add(sun)
+  const fill = new THREE.DirectionalLight(0xdfe9f5, 0.5); fill.position.set(-8, 4, -6); scene.add(fill)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.22 }))
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor)
   // Soft shadow on the ground.
   const c = document.createElement('canvas'); c.width = c.height = 128
   const x = c.getContext('2d'), grad = x.createRadialGradient(64, 64, 4, 64, 64, 62)
-  grad.addColorStop(0, 'rgba(15,23,32,.34)'); grad.addColorStop(1, 'rgba(15,23,32,0)'); x.fillStyle = grad; x.fillRect(0, 0, 128, 128)
+  grad.addColorStop(0, 'rgba(15,23,32,.26)'); grad.addColorStop(1, 'rgba(15,23,32,0)'); x.fillStyle = grad; x.fillRect(0, 0, 128, 128)
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }))
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.01; scene.add(shadow)
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 400)

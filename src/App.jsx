@@ -17,7 +17,7 @@ import Billing from './screens/Billing.jsx'
 import Timesheets from './screens/Timesheets.jsx'
 import Operator from './screens/Operator.jsx'
 import Settings from './screens/Settings.jsx'
-import Assistant from './Assistant.jsx'
+import Assistant, { AskProvider } from './Assistant.jsx'
 
 // The map and 3D libraries are big, so they only load when the map is opened.
 const LiveMap = lazy(() => import('./screens/LiveMap.jsx'))
@@ -76,6 +76,7 @@ export default function App() {
   const recent = [...s.activity].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8)
 
   return (
+    <AskProvider>
     <div className="shell">
       <header className="hdr">
         <button className="hdr-btn only-phone" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={20} /></button>
@@ -145,8 +146,9 @@ export default function App() {
       </nav>
       {s.toast && <div className={`toast${s.toast.tone === 'err' ? ' err' : ''}`} role="status">{s.toast.text}</div>}
       {pwOpen && <PasswordModal onClose={() => setPwOpen(false)} />}
-      <Assistant />
+      <Assistant fab={active !== 'today'} />
     </div>
+    </AskProvider>
   )
 }
 

@@ -6,6 +6,7 @@ import { Navigation, Maximize2, MapPin, Radio } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { supa } from '../supa.js'
 import { PageHead, Badge } from '../ui.jsx'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { buildModel } from '../three/models.js'
 import './LiveMap.css'
 
@@ -62,7 +63,11 @@ export function MapView({ trucks, followId, onFollow }) {
     R.spot = spot; R.scene = scene
     const layer = {
       id: 'trucks-3d', type: 'custom', renderingMode: '3d',
-      onAdd(m, gl) { renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false },
+      onAdd(m, gl) { renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false
+        // Reflections for the paint and chrome. The map shares this drawing context, so hand it back clean.
+        try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.7; pm.dispose() } catch { /* plain lighting */ }
+        renderer.resetState()
+      },
       render(gl, args) {
         const main = new THREE.Matrix4().fromArray(args?.defaultProjectionData?.mainMatrix || args)
         const now = performance.now(), c = map.getCenter()
