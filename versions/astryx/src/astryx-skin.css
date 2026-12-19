@@ -1,0 +1,131 @@
+/* ===== Astryx version =====
+   Meta's Astryx design system (neutral theme): Figtree type, Astryx colour,
+   radius, border and shadow tokens, and Astryx Button, Badge, Banner,
+   SegmentedControl and StatusDot components. Craneworx brand on top:
+   orange is the Astryx accent (buttons, focus, selection) and hi-vis
+   yellow marks cranes on site and today. */
+
+[data-astryx-theme="neutral"] {
+  --color-accent: #ed6d0f;
+  --color-on-accent: #ffffff;
+  --color-text-accent: #c0560a;
+  --color-icon-accent: #ed6d0f;
+  --color-accent-muted: #fdebdc;
+}
+
+:root {
+  --bg: var(--color-background-body);
+  --panel: var(--color-background-card);
+  --panel-2: var(--color-background-muted);
+  --ink: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  --line: var(--color-border-emphasized);
+  --black: #1b1b1b;
+  --side: var(--color-background-surface);
+  --side-ink: var(--color-text-primary);
+  --side-muted: var(--color-text-secondary);
+  --hi: #ffce2f;
+  --hi-ink: #1b1b1b;
+  --hi-edge: #c79a00;
+  --hi-soft: #fff4cc;
+  --green: var(--color-text-success);
+  --red: var(--color-text-error);
+  --display: var(--font-family-heading);
+  --body: var(--font-family-body);
+  --r: var(--radius-container);
+  --shadow: var(--shadow-low);
+}
+
+body { font-family: var(--font-family-body); background: var(--color-background-body); color: var(--color-text-primary) }
+.display, .page-head h1 { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: -.02em }
+.page-head h1 { font-size: clamp(28px, 2.6vw, 36px); line-height: 1.15 }
+.page-head p { color: var(--color-text-secondary) }
+
+/* Surfaces: Astryx cards, white on the grey body, hairline border and low shadow */
+.card { background: var(--color-background-card); border: 1px solid var(--color-border); border-radius: var(--radius-container); box-shadow: var(--shadow-low) }
+.card-head h2 { font-family: var(--font-family-heading); font-weight: 650; font-size: 17px; letter-spacing: -.01em }
+.card-head + .list, .card-head + table, .card-head + .scroll { border-top: 1px solid var(--color-border) }
+.list > * + * { border-top-color: var(--color-border) }
+th, td { border-bottom-color: var(--color-border) }
+th { color: var(--color-text-secondary); font-weight: 600 }
+
+/* Figures: Astryx metric cards in place of rules */
+.stat { background: var(--color-background-card); border: 1px solid var(--color-border); border-radius: var(--radius-container); box-shadow: var(--shadow-low); padding: 14px 16px }
+.stat .k { color: var(--color-text-secondary); font-weight: 500 }
+.stat .v { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: -.02em }
+
+/* Old buttons pick up the Astryx button shape and colours */
+.btn { border-radius: var(--radius-element); border-color: var(--color-border-emphasized); background: var(--color-background-surface); font-weight: 600; font-family: inherit }
+.btn:hover { background: var(--color-background-muted); border-color: var(--color-border-emphasized) }
+.btn.primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent) }
+.btn.primary:hover { background: #d85f08 }
+.btn.dark { background: #1b1b1b; border-color: #1b1b1b; color: #fff }
+.btn.ghost { background: transparent; border-color: transparent }
+.btn.big { border-radius: var(--radius-container) }
+.chip { border-radius: var(--radius-element) }
+.chip.on { background: #1b1b1b; border-color: #1b1b1b; color: #fff }
+input, select, textarea { border-radius: var(--radius-element) !important; font-family: inherit }
+.top .search input { border-radius: var(--radius-element) !important; background: var(--color-background-surface); border-color: var(--color-border-emphasized) }
+.icon-btn { border-radius: var(--radius-element) }
+.btn:focus-visible, .nav-a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .chip:focus-visible, .tap:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px }
+
+/* Astryx components inside the old layout */
+.ax-badge { white-space: nowrap; flex: none }
+.ax-badge.t-hi { background: var(--hi); color: var(--hi-ink) }
+.ax-banner { width: 100% }
+.ax-seg { max-width: 100%; overflow-x: auto }
+.top .ax-quote { white-space: nowrap }
+
+/* Side navigation: light Astryx surface */
+.side { background: var(--color-background-surface); color: var(--color-text-primary); border-right: 1px solid var(--color-border) }
+.side .brand { background: #1b1b1b; border-radius: var(--radius-container); padding: 12px 12px 10px; margin: 0 2px 8px }
+.side .brand span { color: #c6c6c6 }
+.side .group { color: var(--color-text-secondary); font-size: 12px; font-weight: 600 }
+.nav-a { color: var(--color-text-primary); border-radius: var(--radius-element); font-weight: 500 }
+.nav-a svg { color: var(--color-text-secondary) }
+.nav-a:hover { background: var(--color-background-muted) }
+.nav-a.on { background: var(--color-accent-muted, #fdebdc); color: #8a3d05; box-shadow: none; font-weight: 650 }
+.nav-a.on svg { color: var(--color-accent) }
+.nav-a .count { background: var(--color-background-muted); color: var(--color-text-secondary) }
+.nav-a.on .count { background: var(--color-accent); color: #fff }
+.side .foot { border-top-color: var(--color-border) }
+.side .me .avatar { background: var(--color-background-muted); color: var(--color-text-primary) }
+
+.top { background: color-mix(in srgb, var(--color-background-body) 90%, transparent); border-bottom-color: var(--color-border) }
+
+@media (max-width: 900px) {
+  .tabbar { background: var(--color-background-surface); border-top: 1px solid var(--color-border) }
+  .tabbar a { color: var(--color-text-secondary) }
+  .tabbar a.on { color: var(--color-text-accent) }
+  .top .brand-m img, .top img { filter: none }
+}
+
+/* Demo strip: Astryx reset makes buttons block, keep Reset inline */
+.demo-strip button { display: inline-flex; align-items: center; gap: 3px; vertical-align: baseline }
+.demo-strip { background: #1b1b1b }
+
+/* The yard today as a light Astryx card */
+.yard { background: var(--color-background-card); color: var(--color-text-primary); border: 1px solid var(--color-border); box-shadow: var(--shadow-low); border-radius: var(--radius-container) }
+.yard-head h2 { color: var(--color-text-primary); font-family: var(--font-family-heading); font-weight: 650; font-size: 19px }
+.yard-key { color: var(--color-text-secondary) }
+.yard-row { border-top-color: var(--color-border) }
+.yard-label span { color: var(--color-text-secondary) }
+.yard-row.is-live .yard-label span:first-of-type { color: #8a6500; font-weight: 600 }
+.yard-track { background: repeating-linear-gradient(to right, var(--color-border) 0 1px, transparent 1px calc(100% / 6)); border-radius: var(--radius-inner) }
+.yard-scale .yard-track span { color: var(--color-text-secondary) }
+.yard-row.shop .yard-track { background: repeating-linear-gradient(-45deg, #0000000d 0 6px, transparent 6px 14px) }
+.yard-block { border-radius: var(--radius-inner) }
+.yard-block.booked { background: #1b1b1b; color: #fff }
+.yard-block.done { background: var(--color-background-muted); color: var(--color-text-secondary); border: 1px solid var(--color-border-emphasized) }
+.yard-block.live { background: var(--hi); color: #1b1b1b }
+.yard-block:hover { outline: 2px solid var(--color-accent) }
+.yard-key i { border: 1px solid var(--color-border-emphasized) }
+@media (max-width: 900px) { .yard-job { color: var(--color-text-secondary) !important } }
+
+/* Figures as Astryx metric cards */
+.figs a { background: var(--color-background-card); border: 1px solid var(--color-border); border-radius: var(--radius-container); box-shadow: var(--shadow-low); padding: 14px 16px }
+.figs a.bad { border-color: var(--color-border); box-shadow: var(--shadow-low), inset 3px 0 0 var(--color-error) }
+.figs b { font-family: var(--font-family-heading); letter-spacing: -.02em }
+.yard-key .k-live { background: var(--hi) }
+.yard-key .k-booked { background: #1b1b1b }
+.yard-key .k-done { background: var(--color-background-muted) }

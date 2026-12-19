@@ -1,0 +1,627 @@
+{
+ "boardBefore": {
+  "chips": [
+   {
+    "x": 739.140625,
+    "y": 339.203125,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "9:00am\n?\nMachine delivery\nLonsdale Precision, Lonsdale"
+   },
+   {
+    "x": 910.84375,
+    "y": 339.203125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:00am\n?\nPrecast panels\nSeaview Homes, Seacliff Park"
+   },
+   {
+    "x": 224,
+    "y": 420.09375,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "9:30am\nJN\nPool shell into backyard\nGulf Pools, Aberfoyle Par"
+   },
+   {
+    "x": 395.703125,
+    "y": 420.09375,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:30am\nJN\nCrusher and press placement\nBarossa Cellar, Tanund"
+   },
+   {
+    "x": 567.421875,
+    "y": 420.09375,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:30am\nJN\nFermenter placement\nBarossa Cellar, Nuriootpa"
+   },
+   {
+    "x": 910.84375,
+    "y": 420.09375,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:00am\nTH\nPlate delivery unload\nTorrens Steel, Wingfield"
+   },
+   {
+    "x": 224,
+    "y": 500.984375,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "7:00am\nTH\nRoof trusses\nSeaview Homes, Hallett Cove"
+   },
+   {
+    "x": 395.703125,
+    "y": 500.984375,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:00am\nTH\nTruss frame delivery\nTorrens Steel, Wingfield"
+   },
+   {
+    "x": 567.421875,
+    "y": 500.984375,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "8:00am\nTH\nGenerator move\nGawler Machinery, Gawler"
+   },
+   {
+    "x": 739.140625,
+    "y": 500.984375,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "10:00am\nJN\nPlunge pool, side access\nGulf Pools, Fullarton"
+   },
+   {
+    "x": 224,
+    "y": 597.421875,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "8:00am\nSK\nMezzanine steel\nTorrens Steel, Wingfield"
+   },
+   {
+    "x": 395.703125,
+    "y": 597.421875,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "10:00am\nSK\nSpa over the house\nKaren Whitfield, Rose Park"
+   },
+   {
+    "x": 567.421875,
+    "y": 597.421875,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "9:00am\nSK\nMezzanine racking\nMawson Lakes, Mawson Lakes"
+   },
+   {
+    "x": 739.140625,
+    "y": 597.421875,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "7:00am\nSK\nSteel frame, stage 2\nSeaview Homes, Seacliff"
+   },
+   {
+    "x": 224,
+    "y": 783.421875,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "7:00am\nMP\nSteel portal frame\nSeaview Homes, Seacliff"
+   },
+   {
+    "x": 395.703125,
+    "y": 783.421875,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "8:00am\nMP\nMould tool lift\nLonsdale Precision, Lonsdale"
+   },
+   {
+    "x": 567.421875,
+    "y": 783.421875,
+    "w": 158.71875,
+    "h": 88.890625,
+    "t": "7:00pm\nMP\nSwitchboard lift to plant deck\nNorthgate Electrica"
+   },
+   {
+    "x": 739.140625,
+    "y": 783.421875,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "7:30am\nMP\nCable drum lift\nNorthgate Electrical, Gepps Cross"
+   },
+   {
+    "x": 1082.5625,
+    "y": 783.421875,
+    "w": 158.71875,
+    "h": 88.890625,
+    "t": "6:00am\nMP\nRooftop AC units\nRundle Fitouts, Adelaide CBD\nSatu"
+   },
+   {
+    "x": 224,
+    "y": 885.3125,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "1:00pm\nBO\nRacking delivery\nMawson Lakes, Mawson Lakes"
+   },
+   {
+    "x": 395.703125,
+    "y": 885.3125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "1:30pm\nBO\nMini excavator transport\nGawler Machinery, Gawler"
+   },
+   {
+    "x": 910.84375,
+    "y": 885.3125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "8:00am\nBO\nContainer swap\nMawson Lakes, Mawson Lakes"
+   }
+  ],
+  "rows": [
+   {
+    "x": 21,
+    "y": 333.203125,
+    "w": 196,
+    "h": 80.890625,
+    "t": "Unallocated\nNeeds a crane"
+   },
+   {
+    "x": 21,
+    "y": 414.09375,
+    "w": 196,
+    "h": 80.890625,
+    "t": "Franna AT-20\n20t,\nS 520 FRN"
+   },
+   {
+    "x": 21,
+    "y": 494.984375,
+    "w": 196,
+    "h": 96.4375,
+    "t": "Franna MAC 25\n25t,\nS 525 FRN\nCraneSafe 22d"
+   },
+   {
+    "x": 21,
+    "y": 591.421875,
+    "w": 196,
+    "h": 89.5625,
+    "t": "Franna MAC 25 SuperSteel\n25t,\nS 726 FRN"
+   },
+   {
+    "x": 21,
+    "y": 680.984375,
+    "w": 196,
+    "h": 96.4375,
+    "t": "Franna AT-40\n40t,\nS 840 FRN\nWorkshop"
+   },
+   {
+    "x": 21,
+    "y": 777.421875,
+    "w": 196,
+    "h": 101.890625,
+    "t": "Tadano 60t all-terrain\n60t,\nS 160 TAD"
+   },
+   {
+    "x": 21,
+    "y": 879.3125,
+    "w": 196,
+    "h": 80.890625,
+    "t": "Hino flat-top with HIAB\n12t,\nS 311 CWX"
+   },
+   {
+    "x": 21,
+    "y": 960.203125,
+    "w": 196,
+    "h": 78,
+    "t": "Genie Z-45 boom lift\nPlatform,\nTrailer S 77 EWP"
+   }
+  ]
+ },
+ "compliance": [
+  {
+   "x": 21,
+   "y": 457.6875,
+   "w": 1006,
+   "h": 49.734375,
+   "t": "Luke Barrett – First aid certificate\nDogman / rigger\n23 Nov "
+  },
+  {
+   "x": 21,
+   "y": 507.421875,
+   "w": 1006,
+   "h": 49.234375,
+   "t": "Ryan Mitchell – CN licence\nCrane operator\n2 Dec 2026\tExpired"
+  },
+  {
+   "x": 21,
+   "y": 556.65625,
+   "w": 1006,
+   "h": 49.234375,
+   "t": "Ryan Mitchell – DG licence\nCrane operator\n2 Dec 2026\tExpired"
+  },
+  {
+   "x": 21,
+   "y": 605.890625,
+   "w": 1006,
+   "h": 49.234375,
+   "t": "Franna AT-40 – annual inspection\nIn the workshop\n7 Dec 2026\t"
+  },
+  {
+   "x": 21,
+   "y": 655.125,
+   "w": 1006,
+   "h": 49.234375,
+   "t": "Tom Harding – CN licence\nCrane operator\n25 Dec 2026\t12 days "
+  },
+  {
+   "x": 21,
+   "y": 704.359375,
+   "w": 1006,
+   "h": 49.234375,
+   "t": "Tom Harding – DG licence\nCrane operator\n25 Dec 2026\t12 days "
+  },
+  {
+   "x": 21,
+   "y": 753.59375,
+   "w": 1006,
+   "h": 49.234375,
+   "t": "Franna MAC 25 – CraneSafe\nPick and carry, F25\n4 Jan 2027\t22 "
+  },
+  {
+   "x": 21,
+   "y": 802.828125,
+   "w": 1006,
+   "h": 48.234375,
+   "t": "Luke Barrett – Traffic controller ticket\nDogman / rigger\n7 J"
+  }
+ ],
+ "billingBefore": [
+  {
+   "x": 962.3125,
+   "y": 4,
+   "w": 44.484375,
+   "h": 16.671875,
+   "t": "Reset"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "t": ""
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "t": ""
+  },
+  {
+   "x": 992.796875,
+   "y": 36.5,
+   "w": 112.6875,
+   "h": 30,
+   "t": "New quote"
+  },
+  {
+   "x": 1157.484375,
+   "y": 34.5,
+   "w": 34,
+   "h": 34,
+   "t": ""
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "t": ""
+  },
+  {
+   "x": 1293.640625,
+   "y": 164.734375,
+   "w": 126.359375,
+   "h": 32,
+   "t": "Create all (3)"
+  },
+  {
+   "x": 23,
+   "y": 311.796875,
+   "w": 139.953125,
+   "h": 26,
+   "t": "Ready to invoice (3)"
+  },
+  {
+   "x": 164.953125,
+   "y": 311.796875,
+   "w": 70.4375,
+   "h": 26,
+   "t": "Invoices"
+  },
+  {
+   "x": 237.390625,
+   "y": 311.796875,
+   "w": 67.953125,
+   "h": 26,
+   "t": "Debtors"
+  },
+  {
+   "x": 886.21875,
+   "y": 389.46875,
+   "w": 70.25,
+   "h": 26,
+   "t": "Select all"
+  },
+  {
+   "x": 966.46875,
+   "y": 389.46875,
+   "w": 59.53125,
+   "h": 26,
+   "t": "Invoice"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "t": " Signed by Steph DoyleShow docket"
+  },
+  {
+   "x": 886.21875,
+   "y": 863.359375,
+   "w": 70.25,
+   "h": 26,
+   "t": "Select all"
+  },
+  {
+   "x": 966.46875,
+   "y": 863.359375,
+   "w": 59.53125,
+   "h": 26,
+   "t": "Invoice"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "t": " Signed by Jake MorelloShow docket"
+  },
+  {
+   "x": 886.21875,
+   "y": 1337.25,
+   "w": 70.25,
+   "h": 26,
+   "t": "Select all"
+  },
+  {
+   "x": 966.46875,
+   "y": 1337.25,
+   "w": 59.53125,
+   "h": 26,
+   "t": "Invoice"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "t": " Signed by Dee HarperShow docket"
+  }
+ ],
+ "boardAfter": {
+  "chips": [
+   {
+    "x": 224,
+    "y": 417.203125,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "9:30am\nJN\nPool shell into backyard\nGulf Pools, Aberfoyle Par"
+   },
+   {
+    "x": 395.703125,
+    "y": 417.203125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:30am\nJN\nCrusher and press placement\nBarossa Cellar, Tanund"
+   },
+   {
+    "x": 567.421875,
+    "y": 417.203125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:30am\nJN\nFermenter placement\nBarossa Cellar, Nuriootpa"
+   },
+   {
+    "x": 739.140625,
+    "y": 417.203125,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "9:00am\nTH\nMachine delivery\nLonsdale Precision, Lonsdale"
+   },
+   {
+    "x": 910.84375,
+    "y": 417.203125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:00am\nTH\nPlate delivery unload\nTorrens Steel, Wingfield"
+   },
+   {
+    "x": 224,
+    "y": 498.09375,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "7:00am\nTH\nRoof trusses\nSeaview Homes, Hallett Cove"
+   },
+   {
+    "x": 395.703125,
+    "y": 498.09375,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:00am\nTH\nTruss frame delivery\nTorrens Steel, Wingfield"
+   },
+   {
+    "x": 567.421875,
+    "y": 498.09375,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "8:00am\nTH\nGenerator move\nGawler Machinery, Gawler"
+   },
+   {
+    "x": 739.140625,
+    "y": 498.09375,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "10:00am\nJN\nPlunge pool, side access\nGulf Pools, Fullarton"
+   },
+   {
+    "x": 224,
+    "y": 594.53125,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "8:00am\nSK\nMezzanine steel\nTorrens Steel, Wingfield"
+   },
+   {
+    "x": 395.703125,
+    "y": 594.53125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "10:00am\nSK\nSpa over the house\nKaren Whitfield, Rose Park"
+   },
+   {
+    "x": 567.421875,
+    "y": 594.53125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "9:00am\nSK\nMezzanine racking\nMawson Lakes, Mawson Lakes"
+   },
+   {
+    "x": 739.140625,
+    "y": 594.53125,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "7:00am\nSK\nSteel frame, stage 2\nSeaview Homes, Seacliff"
+   },
+   {
+    "x": 910.84375,
+    "y": 594.53125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:00am\nSK\nPrecast panels\nSeaview Homes, Seacliff Park"
+   },
+   {
+    "x": 224,
+    "y": 780.53125,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "7:00am\nMP\nSteel portal frame\nSeaview Homes, Seacliff"
+   },
+   {
+    "x": 395.703125,
+    "y": 780.53125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "8:00am\nMP\nMould tool lift\nLonsdale Precision, Lonsdale"
+   },
+   {
+    "x": 567.421875,
+    "y": 780.53125,
+    "w": 158.71875,
+    "h": 88.890625,
+    "t": "7:00pm\nMP\nSwitchboard lift to plant deck\nNorthgate Electrica"
+   },
+   {
+    "x": 739.140625,
+    "y": 780.53125,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "7:30am\nMP\nCable drum lift\nNorthgate Electrical, Gepps Cross"
+   },
+   {
+    "x": 1082.5625,
+    "y": 780.53125,
+    "w": 158.71875,
+    "h": 88.890625,
+    "t": "6:00am\nMP\nRooftop AC units\nRundle Fitouts, Adelaide CBD\nSatu"
+   },
+   {
+    "x": 224,
+    "y": 882.421875,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "1:00pm\nBO\nRacking delivery\nMawson Lakes, Mawson Lakes"
+   },
+   {
+    "x": 395.703125,
+    "y": 882.421875,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "1:30pm\nBO\nMini excavator transport\nGawler Machinery, Gawler"
+   },
+   {
+    "x": 910.84375,
+    "y": 882.421875,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "8:00am\nBO\nContainer swap\nMawson Lakes, Mawson Lakes"
+   }
+  ],
+  "rows": [
+   {
+    "x": 21,
+    "y": 333.203125,
+    "w": 196,
+    "h": 78,
+    "t": "Unallocated\nNeeds a crane"
+   },
+   {
+    "x": 21,
+    "y": 411.203125,
+    "w": 196,
+    "h": 80.890625,
+    "t": "Franna AT-20\n20t,\nS 520 FRN"
+   },
+   {
+    "x": 21,
+    "y": 492.09375,
+    "w": 196,
+    "h": 96.4375,
+    "t": "Franna MAC 25\n25t,\nS 525 FRN\nCraneSafe 22d"
+   },
+   {
+    "x": 21,
+    "y": 588.53125,
+    "w": 196,
+    "h": 89.5625,
+    "t": "Franna MAC 25 SuperSteel\n25t,\nS 726 FRN"
+   },
+   {
+    "x": 21,
+    "y": 678.09375,
+    "w": 196,
+    "h": 96.4375,
+    "t": "Franna AT-40\n40t,\nS 840 FRN\nWorkshop"
+   },
+   {
+    "x": 21,
+    "y": 774.53125,
+    "w": 196,
+    "h": 101.890625,
+    "t": "Tadano 60t all-terrain\n60t,\nS 160 TAD"
+   },
+   {
+    "x": 21,
+    "y": 876.421875,
+    "w": 196,
+    "h": 80.890625,
+    "t": "Hino flat-top with HIAB\n12t,\nS 311 CWX"
+   },
+   {
+    "x": 21,
+    "y": 957.3125,
+    "w": 196,
+    "h": 78,
+    "t": "Genie Z-45 boom lift\nPlatform,\nTrailer S 77 EWP"
+   }
+  ]
+ }
+}

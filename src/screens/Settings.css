@@ -1,0 +1,15 @@
+.set-asset { gap: 14px }
+.set-sil { width: 72px; display: grid; place-items: center; flex: none }
+.set-rate { display: flex; align-items: center; gap: 6px; flex: none }
+.set-rate .input { width: 96px; text-align: right; font-weight: 650 }
+.set-note { border-top: 1px solid var(--line) }
+.set-kv-row { display: contents }
+.set-ic { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line) }
+.set-int .badge { flex: none }
+@media (max-width: 900px) {
+  .set-kv { grid-template-columns: minmax(0, 1fr); gap: 0 }
+  .set-kv dt { margin-top: 10px; font-size: 12px }
+  .set-int { flex-wrap: wrap }
+  .set-int .badge, .set-int .btn { margin-left: 44px }
+  .set-rate .input { width: 84px }
+}

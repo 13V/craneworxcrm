@@ -1,0 +1,122 @@
+{
+ "quotePreview": [
+  {
+   "x": 713.15625,
+   "y": 208.734375,
+   "w": 706.84375,
+   "h": 822.4375,
+   "t": "Live preview, what the customer sees\n11–15 Millers Road, Win"
+  },
+  {
+   "x": 713.15625,
+   "y": 208.734375,
+   "w": 706.84375,
+   "h": 17.390625,
+   "t": "Live preview, what the customer sees"
+  }
+ ],
+ "booked": {
+  "chips": [
+   {
+    "x": 739.140625,
+    "y": 339.203125,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "9:00am\n?\nMachine delivery\nLonsdale Precision, Lonsdale"
+   },
+   {
+    "x": 910.84375,
+    "y": 339.203125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "7:00am\n?\nPrecast panels\nSeaview Homes, Seacliff Park"
+   },
+   {
+    "x": 739.140625,
+    "y": 420.09375,
+    "w": 158.703125,
+    "h": 67.890625,
+    "t": "9:00am\nTH\n2 AC units onto a single storey roof\nFeretti Build"
+   },
+   {
+    "x": 567.421875,
+    "y": 500.984375,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "8:00am\nTH\nGenerator move\nGawler Machinery, Gawler"
+   },
+   {
+    "x": 1082.5625,
+    "y": 783.421875,
+    "w": 158.71875,
+    "h": 88.890625,
+    "t": "6:00am\nMP\nRooftop AC units\nRundle Fitouts, Adelaide CBD\nSatu"
+   },
+   {
+    "x": 395.703125,
+    "y": 885.3125,
+    "w": 158.71875,
+    "h": 67.890625,
+    "t": "1:30pm\nBO\nMini excavator transport\nGawler Machinery, Gawler"
+   }
+  ],
+  "rows": [
+   {
+    "x": 21,
+    "y": 333.203125,
+    "w": 196,
+    "h": 80.890625,
+    "t": "Unallocated\nNeeds a crane"
+   },
+   {
+    "x": 21,
+    "y": 414.09375,
+    "w": 196,
+    "h": 80.890625,
+    "t": "Franna AT-20\n20t,\nS 520 FRN"
+   },
+   {
+    "x": 21,
+    "y": 494.984375,
+    "w": 196,
+    "h": 96.4375,
+    "t": "Franna MAC 25\n25t,\nS 525 FRN\nCraneSafe 22d"
+   },
+   {
+    "x": 21,
+    "y": 591.421875,
+    "w": 196,
+    "h": 89.5625,
+    "t": "Franna MAC 25 SuperSteel\n25t,\nS 726 FRN"
+   },
+   {
+    "x": 21,
+    "y": 680.984375,
+    "w": 196,
+    "h": 96.4375,
+    "t": "Franna AT-40\n40t,\nS 840 FRN\nWorkshop"
+   },
+   {
+    "x": 21,
+    "y": 777.421875,
+    "w": 196,
+    "h": 101.890625,
+    "t": "Tadano 60t all-terrain\n60t,\nS 160 TAD"
+   },
+   {
+    "x": 21,
+    "y": 879.3125,
+    "w": 196,
+    "h": 80.890625,
+    "t": "Hino flat-top with HIAB\n12t,\nS 311 CWX"
+   },
+   {
+    "x": 21,
+    "y": 960.203125,
+    "w": 196,
+    "h": 78,
+    "t": "Genie Z-45 boom lift\nPlatform,\nTrailer S 77 EWP"
+   }
+  ]
+ }
+}

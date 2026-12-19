@@ -1,0 +1,54 @@
+/* Compliance screen */
+.comp-orange { color: var(--ink) }
+.comp-filters { border-bottom: 1px solid var(--line) }
+.comp-table td { vertical-align: middle }
+.comp-item { display: flex; gap: 10px; align-items: center }
+.comp-ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--panel-2); color: var(--muted); flex: none }
+.comp-expired .comp-ico { background: var(--red-soft); color: var(--red) }
+.comp-soon .comp-ico { background: var(--amber-soft); color: var(--amber) }
+.comp-expired td:first-child { box-shadow: inset 3px 0 0 var(--red) }
+.comp-soon td:first-child { box-shadow: inset 3px 0 0 var(--amber) }
+.comp-name { font-weight: 600; text-decoration: none }
+.comp-name:hover { text-decoration: underline }
+.comp-ref { font-size: 13px; color: var(--muted); white-space: nowrap }
+.comp-badge { white-space: nowrap }
+.comp-badge .badge + .badge { margin-left: 6px }
+
+.comp-checks { list-style: none; margin: 0; padding: 8px 18px 4px; display: grid; gap: 0 }
+.comp-checks li { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line) }
+.comp-checks li:last-child { border-bottom: 0 }
+.comp-checks svg { color: var(--green); flex: none; margin-top: 2px }
+.comp-checks b { display: block; font-size: 14px; font-weight: 650 }
+.comp-checks span { display: block; font-size: 13px; color: var(--muted) }
+.comp-note { margin: 0; padding: 10px 18px 14px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line) }
+
+.comp-paper { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line) }
+.comp-paper > div { display: grid; gap: 2px; padding: 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line) }
+.comp-paper .display { font-size: 32px; color: var(--ink) }
+.comp-paper small { font-size: 12px; color: var(--muted) }
+
+.comp-mhead { display: grid; gap: 4px; justify-items: start; padding: 12px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line) }
+
+@media (max-width: 900px) {
+  .comp-table tr { grid-template-columns: minmax(0, 1fr) !important; gap: 4px !important; padding: 12px 14px !important }
+  .comp-table td.comp-item, .comp-table td.sub, .comp-table td.comp-badge { grid-column: 1 !important }
+  .comp-table td.sub { padding-left: 40px !important }
+  .comp-table td.comp-badge { padding-left: 40px !important; white-space: normal; display: flex; flex-wrap: wrap; gap: 6px }
+  .comp-badge .badge + .badge { margin-left: 0 }
+  .comp-table td.r { grid-column: 1 !important; grid-row: auto !important; padding-left: 40px !important; margin-top: 4px }
+  .comp-table td.r .btn { min-height: 44px; width: 100% }
+  .comp-expired td:first-child, .comp-soon td:first-child { box-shadow: none }
+  .comp-expired { box-shadow: inset 4px 0 0 var(--red) }
+  .comp-soon { box-shadow: inset 4px 0 0 var(--amber) }
+  .comp-checks { padding-left: 14px; padding-right: 14px }
+  .comp-note, .comp-paper { padding-left: 14px; padding-right: 14px }
+}
+
+@media (min-width: 901px) {
+  .comp-table td.comp-item { min-width: 180px }
+  .comp-table td, .comp-table th { padding-left: 10px; padding-right: 10px }
+  .comp-table td.num { white-space: nowrap }
+}
+@media (min-width: 901px) and (max-width: 1500px) {
+  .comp-table .comp-type, .comp-table .comp-ref-h, .comp-table td.comp-ref { display: none }
+}

@@ -1,0 +1,30 @@
+/* Customers list and detail */
+.cus-stats { margin-bottom: 16px }
+.cus-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px }
+.cus-search { position: relative; width: min(320px, 100%) }
+.cus-search svg { position: absolute; left: 12px; top: 14px; color: var(--muted) }
+.cus-search .input { padding-left: 36px; border-radius: 99px }
+.cus-name { font-weight: 650; text-decoration: none }
+.cus-name:hover { text-decoration: underline }
+.cus-tel { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 650; text-decoration: none; min-height: 32px; white-space: nowrap }
+.cus-tel:hover { text-decoration: underline }
+.cus-bal { font-weight: 700 }
+.cus-bal.bad, .cus-bad { color: var(--red) }
+.cus-tbl td.r .badge { margin-top: 4px }
+.cus-alert { margin-bottom: 12px }
+
+.cus-site { align-items: flex-start }
+.cus-site-ic { color: var(--muted); flex: none; margin-top: 2px }
+.cus-site-warn { color: var(--amber); flex: none; margin-top: 2px }
+.cus-site-notes { color: var(--ink) !important; opacity: .85 }
+.cus-site-form { border-top: 1px solid var(--line); background: var(--panel-2); border-radius: 0 0 var(--r) var(--r) }
+
+.cus-right { display: grid; justify-items: end; gap: 4px; text-align: right; flex: none }
+.cus-contact .cus-tel { margin-top: 2px; min-height: 40px }
+.cus-email { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere }
+
+@media (max-width: 900px) {
+  .cus-tools { flex-direction: column; align-items: stretch }
+  .cus-search { width: 100% }
+  .cus-tbl td.r { text-align: right }
+}

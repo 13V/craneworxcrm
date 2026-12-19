@@ -1,0 +1,43 @@
+.ts-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px }
+.ts-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line) }
+.ts-who { text-decoration: none; color: inherit; gap: 10px }
+.ts-name { font-weight: 650 }
+.ts-tot { display: flex; align-items: baseline; gap: 4px }
+.ts-tot .display { font-size: 30px; color: var(--ink) }
+.ts-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) 72px 72px 60px 60px 116px; gap: 12px; padding: 10px 18px; align-items: start; font-size: 14px; border-bottom: 1px solid var(--line) }
+.ts-row:last-child { border-bottom: 0 }
+.ts-row .r { text-align: right }
+.ts-th { font-size: 12px; font-weight: 600; color: var(--muted); padding-top: 8px; padding-bottom: 8px; background: var(--panel-2) }
+.ts-day { display: grid; line-height: 1.3 }
+.ts-jobs { display: grid; gap: 3px }
+.ts-job { text-decoration: none; color: inherit; font-weight: 550 }
+.ts-job:hover { color: var(--ink) }
+.ts-job .muted { font-weight: 400 }
+.ts-hours { font-weight: 650 }
+.ts-hours small { font-weight: 500; color: var(--muted) }
+.ts-splits { display: contents }
+.ts-split i { font-style: normal; color: var(--muted) }
+.ts-lab { display: none }
+.ts-allow { display: grid; justify-items: end; line-height: 1.3 }
+.ts-allow small { font-size: 11px }
+.ts-est .ts-hours, .ts-est .ts-split, .ts-est .ts-allow, .ts-est .ts-day b { color: var(--muted); font-style: italic }
+.ts-foot { background: var(--panel-2) }
+@media (max-width: 1100px) {
+  .ts-lab { display: inline }
+  .ts-head { padding: 12px 14px }
+  .ts-th { display: none }
+  .ts-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px }
+  .ts-day { grid-column: 1; display: flex; gap: 8px; align-items: baseline }
+  .ts-hours { grid-column: 2; grid-row: 1; font-size: 16px }
+  .ts-jobs { grid-column: 1 / -1; font-size: 13px }
+  .ts-splits { grid-column: 1 / -1; display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px }
+  .ts-row .ts-split { text-align: left }
+  .ts-allow { grid-column: 1 / -1; justify-items: start; display: flex; gap: 6px; align-items: baseline; font-size: 13px }
+}
+.ts-toggle { width: 100%; border: 0; border-top: 1px solid var(--line); background: none; padding: 10px 14px; display: flex !important; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); cursor: pointer; min-height: 44px; text-align: left }
+.ts-toggle-l { font-weight: 700; color: var(--ink); white-space: nowrap }
+.ts-toggle.only-phone { display: none !important }
+@media (max-width: 900px) {
+  .ts-toggle.only-phone { display: flex !important }
+  .ts-card:not(.open) .ts-table { display: none }
+}

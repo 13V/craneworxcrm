@@ -1,0 +1,18 @@
+.crew-card { display: grid; gap: 12px; padding: 16px; align-content: start }
+.crew-card.crew-bad { border-color: color-mix(in srgb, var(--red) 45%, var(--line)) }
+.crew-head { display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; min-height: 48px }
+.crew-head:hover .crew-name { color: var(--ink) }
+.crew-name { font-weight: 650; font-size: 16px }
+.crew-week { display: grid; justify-items: end; text-align: right; line-height: 1.1; flex: none }
+.crew-week b { font-family: var(--body); font-weight: 800; letter-spacing: -.03em; font-size: 26px }
+.crew-week span { font-size: 11px; color: var(--muted); max-width: 70px }
+.crew-chips { display: flex; flex-wrap: wrap; gap: 6px }
+.crew-foot { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px }
+.crew-foot .btn { min-height: 40px }
+.crew-date { display: grid; width: 84px; flex: none; font-size: 13px }
+.crew-date span { color: var(--muted) }
+.crew-tbl td .btn { min-height: 40px }
+@media (max-width: 900px) {
+  .crew-tbl .crew-status { grid-column: 1; margin-top: 4px }
+  .crew-date { width: 72px }
+}

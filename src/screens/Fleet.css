@@ -1,0 +1,27 @@
+.fleet-card { display: grid; gap: 12px; padding: 16px; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; align-content: start }
+.fleet-card:hover { border-color: var(--ink) }
+.fleet-card:focus-visible { outline: 3px solid color-mix(in srgb, var(--orange) 55%, transparent); outline-offset: 2px }
+.fleet-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 6px }
+.fleet-sil { color: var(--ink); display: block; flex: none; max-width: 100% }
+.fleet-name { font-weight: 650; font-size: 16px }
+.fleet-onjob { color: var(--ink); font-weight: 550; margin-top: 2px }
+.fleet-meter { display: grid; gap: 6px }
+.fleet-left.amber { color: var(--amber); font-weight: 600 }
+.fleet-left.red { color: var(--red); font-weight: 600 }
+.fleet-bar.amber > i { background: var(--amber) }
+.fleet-bar.red > i { background: var(--red) }
+.fleet-chips { display: flex; flex-wrap: wrap; gap: 6px }
+.fleet-kv dd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.fleet-dd { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.fleet-date { display: grid; width: 84px; flex: none; font-size: 13px }
+.fleet-date span { color: var(--muted) }
+.fleet-explain p { margin: 0; line-height: 1.55 }
+.fleet-hero-sil { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; display: grid; place-items: center; padding: 18px 10px 10px }
+.fleet-hero-sil .fleet-sil { width: 100%; max-width: 260px; height: auto }
+.fleet-big { font-size: 38px; color: var(--ink) }
+@media (max-width: 900px) {
+  .fleet-kv { grid-template-columns: minmax(0, 1fr); gap: 2px }
+  .fleet-kv dt { margin-top: 8px; font-size: 12px }
+  .fleet-defect { flex-wrap: wrap }
+  .fleet-date { width: 72px }
+}
