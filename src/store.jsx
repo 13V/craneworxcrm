@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react'
-import { supa, api as server, xero as xeroCall } from './supa.js'
+import { supa, api as server, xero as xeroCall, assistant } from './supa.js'
 import { TODAY, day, pad, applySettings } from './data.js'
 
 const TABLES = ['jobs', 'quotes', 'enquiries', 'invoices', 'assets', 'crew', 'customers']
@@ -11,7 +11,7 @@ const actRow = (r) => ({ id: r.id, at: stamp(new Date(r.at)), text: r.text, by: 
 const clean = (patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined ? null : v]))
 
 const empty = { jobs: [], quotes: [], enquiries: [], invoices: [], assets: [], crew: [], customers: [], activity: [],
-  settings: {}, seq: { job: 0, quote: 0, invoice: 0 }, links: null, xero: null }
+  settings: {}, seq: { job: 0, quote: 0, invoice: 0 }, links: null, xero: null, ai: null }
 
 const Ctx = createContext(null)
 
@@ -37,8 +37,8 @@ export function StoreProvider({ me, onSignOut, children }) {
 
   const loadLinks = useCallback(async () => {
     if (!office) return
-    const [links, xs] = await Promise.all([server('status'), xeroCall('status')])
-    setState((s) => ({ ...s, links: links.ok ? links : s.links, xero: xs.ok ? xs : s.xero }))
+    const [links, xs, ai] = await Promise.all([server('status'), xeroCall('status'), assistant('status')])
+    setState((s) => ({ ...s, links: links.ok ? links : s.links, xero: xs.ok ? xs : s.xero, ai: ai.ok ? ai.connected : s.ai }))
   }, [office])
 
   const loadAll = useCallback(async () => {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Phone, Truck, HardHat, Camera, ChevronLeft, ChevronRight, CheckCircle2, AlertTriangle,
   MessageSquare, Navigation, Coffee, FileSignature, Weight, FileText, Users, Check, Play, IdCard, ClipboardCheck, LogOut } from 'lucide-react'
 import logo from '../assets/logo.webp'
+import { useTracking } from '../tracking.js'
 import { useStore, go, sendResult } from '../store.jsx'
 import { supa } from '../supa.js'
 import { docketEmail } from '../emails.js'
@@ -57,6 +58,10 @@ export default function Operator({ param }) {
   const me = s.person[opId]
   const job = paramJob
 
+  // While one of this person's jobs is under way, their phone shares its location with the office map.
+  const underway = !s.office && s.jobs.find((j) => (j.operatorId === opId || j.dogmanId === opId) && j.live?.travelStart && !['completed', 'invoiced', 'paid', 'cancelled'].includes(j.status))
+  const tracking = useTracking({ enabled: !!underway, crewId: opId, assetId: underway?.assetId, jobId: underway?.id })
+
   useEffect(() => { scrollRef.current?.scrollTo?.(0, 0) }, [param, job?.live?.step, job?.status])
 
   const crew = s.crew
@@ -85,6 +90,14 @@ export default function Operator({ param }) {
             {!s.office && <button className="op-icon" onClick={s.signOut} aria-label="Sign out" title="Sign out"><LogOut size={20} /></button>}
           </header>
 
+          {tracking !== 'off' && (
+            <div className={`op-track${tracking === 'on' ? '' : ' warn'}`} role="status">
+              <MapPin size={14} />
+              {tracking === 'on' ? `Sharing your location with the office while ${underway?.id || 'this job'} is under way. Keep this app open.`
+                : tracking === 'denied' ? 'Location is switched off for this app, so the office can’t see the truck on the map. Allow location in your phone’s settings.'
+                  : 'Waiting for a GPS fix…'}
+            </div>
+          )}
           {job ? (
             <JobFlow key={job.id} job={job} me={me} />
           ) : (

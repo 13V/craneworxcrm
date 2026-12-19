@@ -10,6 +10,8 @@ Live at https://craneworxcrm.vercel.app (Vercel project `craneworxcrm`, deployed
 - **`supabase/migrations/`**: the database (Supabase project `craneworx`, Sydney). Records, logins, access rules, numbering and the private photo store.
 - **`supabase/functions/api/`**: server function for first-time setup, logins, website enquiry intake, and sending texts and emails.
 - **`supabase/functions/xero/`**: server function for the Xero connection (send invoices across, pull payments back).
+- **`supabase/functions/assistant/`**: the Ask assistant. Reads the records (never changes them) and answers office questions through the Claude API. `src/Assistant.jsx` is the chat panel.
+- **`src/three/`**: the 3D fleet models (built in code with three.js, no model files). **`src/screens/LiveMap.jsx`**: the 3D live map (MapLibre with OpenFreeMap tiles, no key needed). **`src/tracking.js`**: the crew phone app reports its position to the `positions` table from Start travel until the docket is signed, while the app is open on screen.
 - **`versions/astryx/`, `preview/`, `research/`, `video/`**: the earlier demo material. Not part of the live app.
 
 ## Access
@@ -26,6 +28,7 @@ Keys live in Supabase → Edge Functions → Secrets, never in this repo. Anythi
 | Email (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` |
 | SMS (Twilio or ClickSend) | `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN`, or `CLICKSEND_USERNAME` + `CLICKSEND_API_KEY`; plus `SMS_FROM` |
 | Xero | `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`; redirect URI `https://zgycuxfpiphybgoabrrl.supabase.co/functions/v1/xero` |
+| Assistant | `ANTHROPIC_API_KEY` (billed per question to that Anthropic account) |
 | Website enquiries | The website's `api/enquiry.js` posts here with `CRM_ENQUIRY_URL` and `CRM_ENQUIRY_SECRET` set on the website's Vercel project |
 
 ## Run it

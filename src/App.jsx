@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { LayoutDashboard, CalendarRange, Inbox, Briefcase, Users, Truck, HardHat, ShieldCheck, Receipt, Clock, Smartphone, Search, Menu, Settings as Cog, MoreHorizontal, Bell, Plus, X, ChevronDown, LogOut, KeyRound } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { Map as MapIcon, LayoutDashboard, CalendarRange, Inbox, Briefcase, Users, Truck, HardHat, ShieldCheck, Receipt, Clock, Smartphone, Search, Menu, Settings as Cog, MoreHorizontal, Bell, Plus, X, ChevronDown, LogOut, KeyRound } from 'lucide-react'
 import logo from './assets/logo.webp'
 import { useStore, useRoute, go } from './store.jsx'
 import { expiryState } from './logic.js'
@@ -17,11 +17,15 @@ import Billing from './screens/Billing.jsx'
 import Timesheets from './screens/Timesheets.jsx'
 import Operator from './screens/Operator.jsx'
 import Settings from './screens/Settings.jsx'
+import Assistant from './Assistant.jsx'
+
+// The map and 3D libraries are big, so they only load when the map is opened.
+const LiveMap = lazy(() => import('./screens/LiveMap.jsx'))
 
 const screens = {
   today: Today, board: Board, enquiries: Enquiries, quote: Enquiries, jobs: Jobs, job: Jobs,
   customers: Customers, customer: Customers, fleet: Fleet, asset: Fleet, crew: Crew, person: Crew,
-  compliance: Compliance, billing: Billing, timesheets: Timesheets, settings: Settings,
+  compliance: Compliance, billing: Billing, timesheets: Timesheets, settings: Settings, map: LiveMap,
 }
 const parent = { quote: 'enquiries', job: 'jobs', customer: 'customers', asset: 'fleet', person: 'crew' }
 
@@ -65,10 +69,10 @@ export default function App() {
   const nav = [
     ['today', 'Home', LayoutDashboard], ['board', 'Schedule', CalendarRange, counts.unalloc],
     ['enquiries', 'Enquiries & quotes', Inbox, counts.newEnq], ['jobs', 'Jobs', Briefcase], ['customers', 'Customers', Users],
-    ['fleet', 'Fleet', Truck], ['crew', 'Crew', HardHat], ['compliance', 'Compliance', ShieldCheck, counts.comp],
+    ['map', 'Live map', MapIcon], ['fleet', 'Fleet', Truck], ['crew', 'Crew', HardHat], ['compliance', 'Compliance', ShieldCheck, counts.comp],
     ['billing', 'Invoices', Receipt, counts.toInvoice], ['timesheets', 'Timesheets', Clock],
   ]
-  const groups = [['Work', nav.slice(0, 5)], ['Yard', nav.slice(5, 8)], ['Money', nav.slice(8)]]
+  const groups = [['Work', nav.slice(0, 6)], ['Yard', nav.slice(6, 9)], ['Money', nav.slice(9)]]
   const recent = [...s.activity].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8)
 
   return (
@@ -132,7 +136,7 @@ export default function App() {
           <button className="nav-a" onClick={s.signOut}><LogOut size={17} />Sign out</button>
         </div>
       </aside>
-      <main className="content"><Screen param={param} page={page} /></main>
+      <main className="content"><Suspense fallback={<p className="muted" style={{ padding: 24 }}>Loading…</p>}><Screen param={param} page={page} /></Suspense></main>
       <nav className="tabbar" aria-label="Main">
         {[['today', 'Home', LayoutDashboard], ['board', 'Schedule', CalendarRange, counts.unalloc], ['enquiries', 'Quotes', Inbox, counts.newEnq], ['jobs', 'Jobs', Briefcase]].map(([id, l, Icon, c]) => (
           <a key={id} href={`#${id}`} className={active === id ? 'on' : ''}><Icon size={21} />{l}{c ? <span className="count">{c}</span> : null}</a>
@@ -141,6 +145,7 @@ export default function App() {
       </nav>
       {s.toast && <div className={`toast${s.toast.tone === 'err' ? ' err' : ''}`} role="status">{s.toast.text}</div>}
       {pwOpen && <PasswordModal onClose={() => setPwOpen(false)} />}
+      <Assistant />
     </div>
   )
 }

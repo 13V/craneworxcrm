@@ -25,3 +25,17 @@ async function post(fn, body) {
 export const api = (action, body = {}) => post('api', { action, ...body })
 // Xero connection, invoice push and payment sync.
 export const xero = (action, body = {}) => post('xero', { action, ...body })
+// The assistant: status check, and a question whose answer arrives a few words at a time.
+export const assistant = (action) => post('assistant', { action })
+export async function ask(messages, onText, signal) {
+  const { data } = await supa.auth.getSession()
+  const r = await fetch(`${URL}/functions/v1/assistant`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${data.session?.access_token || KEY}` },
+    body: JSON.stringify({ messages }),
+  })
+  if ((r.headers.get('Content-Type') || '').includes('json')) { const j = await r.json(); throw new Error(j.error || 'failed') }
+  if (!r.ok || !r.body) throw new Error('failed')
+  const reader = r.body.getReader(), dec = new TextDecoder()
+  for (;;) { const { done, value } = await reader.read(); if (done) break; onText(dec.decode(value, { stream: true })) }
+}

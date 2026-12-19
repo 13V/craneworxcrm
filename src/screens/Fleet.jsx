@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Wrench, Gauge, CheckCircle2, AlertTriangle, CalendarClock, Plus, Pencil, Trash2 } from 'lucide-react'
 import { useStore, go } from '../store.jsx'
 import { TODAY, ymd, ticketTypes } from '../data.js'
@@ -37,6 +37,15 @@ function compliance(a) {
 }
 
 // Simple drawn silhouettes so the cards read at a glance.
+const Model3D = lazy(() => import('../three/Model3D.jsx'))
+
+// The 3D model, with the flat drawing shown while it loads or if the device can't do 3D.
+export function Machine({ asset, spin = 'hover', flatSize = 120 }) {
+  const flat = <Silhouette asset={asset} size={flatSize} />
+  if (typeof WebGLRenderingContext === 'undefined') return flat
+  return <Suspense fallback={flat}><Model3D asset={asset} spin={spin} /></Suspense>
+}
+
 export function Silhouette({ asset, size = 120 }) {
   const boom = 'var(--orange)'
   const wheel = (cx, r = 7) => <g key={cx}><circle cx={cx} cy="52" r={r} fill="currentColor" /><circle cx={cx} cy="52" r={r * 0.4} fill="var(--panel)" /></g>
@@ -181,7 +190,7 @@ function FleetList() {
           return (
             <a key={a.id} href={`#asset-${a.id}`} className="card fleet-card">
               <div className="fleet-card-top">
-                <Silhouette asset={a} />
+                <Machine asset={a} />
                 <Badge tone={st.tone} dot>{st.label}</Badge>
               </div>
               <div>
@@ -308,7 +317,7 @@ function AssetDetail({ id }) {
         <div className="stack" style={{ gap: 16, alignContent: 'start' }}>
           <Card className="fleet-hero">
             <div className="card-body stack">
-              <div className="fleet-hero-sil"><Silhouette asset={a} size={220} /></div>
+              <div className="fleet-hero-sil fleet-hero-3d"><Machine asset={a} spin="drag" flatSize={220} /><span className="small muted fleet-hero-hint">Drag to turn</span></div>
               <div className="spread"><Badge tone={st.tone} dot>{st.label}</Badge>{st.job && <a className="small" href={`#job-${st.job.id}`}>{st.job.id} at {time12(st.job.start)}</a>}</div>
               <HourMeter asset={a} />
             </div>

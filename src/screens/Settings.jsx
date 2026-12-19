@@ -220,6 +220,7 @@ function Connections() {
       {X?.connected && (
         <div className="li set-int"><span className="avatar set-ic" /><div className="grow"><XeroAccount /></div></div>
       )}
+      {row('Assistant', !!s.ai, s.ai ? 'Ask anything about jobs, money, crew and fleet from the orange button at the bottom of any page. Each question is billed to your Anthropic account.' : 'Needs an Anthropic API key. Until then the Ask button explains it isn’t connected.')}
       {row('Payroll', false, 'Not connected. Approved timesheets download as a spreadsheet from the Timesheets page.', <Badge>Spreadsheet</Badge>)}
     </div>
   )
