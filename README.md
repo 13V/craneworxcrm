@@ -11,6 +11,7 @@ Live at https://craneworxcrm.vercel.app (Vercel project `craneworxcrm`, deployed
 - **`supabase/functions/api/`**: server function for first-time setup, logins, website enquiry intake, and sending texts and emails.
 - **`supabase/functions/xero/`**: server function for the Xero connection (send invoices across, pull payments back).
 - **`supabase/functions/assistant/`**: the Ask assistant. Reads the records (never changes them) and answers office questions through the Claude API. `src/Assistant.jsx` is the chat panel.
+- **`supabase/functions/automations/`**: the Automations tab's engine. A database timer (`pg_cron`, every five minutes, set up in `0005_automations.sql`) calls it; it sends whatever the switched-on automations are due to send and records each one in `automation_runs`, so nothing goes twice. Everything is off by default and waits if email or SMS isn't connected. `src/screens/Automations.jsx` is the screen.
 - **`src/three/`**: the 3D fleet models (built in code with three.js, no model files). **`src/screens/LiveMap.jsx`**: the 3D live map (MapLibre with OpenFreeMap tiles, no key needed). **`src/tracking.js`**: the crew phone app reports its position to the `positions` table from Start travel until the docket is signed, while the app is open on screen.
 - **`versions/astryx/`, `preview/`, `research/`, `video/`**: the earlier demo material. Not part of the live app.
 

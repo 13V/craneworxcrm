@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Map as MapIcon, LayoutDashboard, CalendarRange, Inbox, Briefcase, Users, Truck, HardHat, ShieldCheck, Receipt, Clock, Smartphone, Search, Menu, Settings as Cog, MoreHorizontal, Bell, Plus, X, ChevronDown, LogOut, KeyRound } from 'lucide-react'
+import { Zap, Map as MapIcon, LayoutDashboard, CalendarRange, Inbox, Briefcase, Users, Truck, HardHat, ShieldCheck, Receipt, Clock, Smartphone, Search, Menu, Settings as Cog, MoreHorizontal, Bell, Plus, X, ChevronDown, LogOut, KeyRound } from 'lucide-react'
 import logo from './assets/logo.webp'
 import { useStore, useRoute, go } from './store.jsx'
 import { expiryState } from './logic.js'
@@ -17,6 +17,7 @@ import Billing from './screens/Billing.jsx'
 import Timesheets from './screens/Timesheets.jsx'
 import Operator from './screens/Operator.jsx'
 import Settings from './screens/Settings.jsx'
+import Automations from './screens/Automations.jsx'
 import Assistant, { AskProvider } from './Assistant.jsx'
 
 // The map and 3D libraries are big, so they only load when the map is opened.
@@ -25,7 +26,7 @@ const LiveMap = lazy(() => import('./screens/LiveMap.jsx'))
 const screens = {
   today: Today, board: Board, enquiries: Enquiries, quote: Enquiries, jobs: Jobs, job: Jobs,
   customers: Customers, customer: Customers, fleet: Fleet, asset: Fleet, crew: Crew, person: Crew,
-  compliance: Compliance, billing: Billing, timesheets: Timesheets, settings: Settings, map: LiveMap,
+  compliance: Compliance, billing: Billing, timesheets: Timesheets, settings: Settings, map: LiveMap, automations: Automations,
 }
 const parent = { quote: 'enquiries', job: 'jobs', customer: 'customers', asset: 'fleet', person: 'crew' }
 
@@ -70,9 +71,9 @@ export default function App() {
     ['today', 'Home', LayoutDashboard], ['board', 'Schedule', CalendarRange, counts.unalloc],
     ['enquiries', 'Enquiries & quotes', Inbox, counts.newEnq], ['jobs', 'Jobs', Briefcase], ['customers', 'Customers', Users],
     ['map', 'Live map', MapIcon], ['fleet', 'Fleet', Truck], ['crew', 'Crew', HardHat], ['compliance', 'Compliance', ShieldCheck, counts.comp],
-    ['billing', 'Invoices', Receipt, counts.toInvoice], ['timesheets', 'Timesheets', Clock],
+    ['billing', 'Invoices', Receipt, counts.toInvoice], ['timesheets', 'Timesheets', Clock], ['automations', 'Automations', Zap],
   ]
-  const groups = [['Work', nav.slice(0, 6)], ['Yard', nav.slice(6, 9)], ['Money', nav.slice(9)]]
+  const groups = [['Work', nav.slice(0, 6)], ['Yard', nav.slice(6, 9)], ['Money', nav.slice(9, 11)], ['Office', nav.slice(11)]]
   const recent = [...s.activity].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8)
 
   return (

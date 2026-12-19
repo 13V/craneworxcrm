@@ -1,0 +1,45 @@
+.au-list { display: flex; flex-direction: column }
+.au-rule { padding: 16px 18px; border-bottom: 1px solid var(--line-2, var(--line)); border-left: 3px solid transparent; transition: background .2s, border-color .2s }
+.au-rule:last-child { border-bottom: 0 }
+.au-rule.on { border-left-color: var(--orange); background: linear-gradient(90deg, rgb(232 103 12 / .05), transparent 40%) }
+.au-top { display: flex; gap: 14px; align-items: flex-start }
+.au-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted) }
+.au-rule.on .au-ic { color: #fff; border-color: transparent; background: linear-gradient(135deg, #f58a2e, var(--orange) 60%, #c4560a); box-shadow: 0 4px 12px rgb(232 103 12 / .3) }
+.au-title { font-weight: 650; font-size: 15px }
+.au-flow { margin-top: 3px; font-size: 13.5px; line-height: 1.5; color: var(--ink); max-width: 72ch }
+.au-flow b { font-weight: 650; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; margin-right: 2px }
+.au-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 7px; font-size: 12.5px; color: var(--muted) }
+.au-chan { display: inline-flex; align-items: center; gap: 4px }
+.au-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px }
+.au-switch { position: relative; width: 46px; height: 26px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: var(--line); transition: background .2s }
+.au-switch i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(16 24 40 / .3); transition: transform .2s cubic-bezier(.2, .8, .2, 1) }
+.au-switch.on { background: var(--orange) }
+.au-switch.on i { transform: translateX(20px) }
+.au-switch:focus-visible { outline: 2px solid var(--link); outline-offset: 2px }
+.au-rule .alert { margin: 12px 0 0 52px }
+.au-warn { margin: 8px 0 0 52px; font-size: 12.5px; color: var(--amber, #a15c00) }
+.au-more { display: inline-flex; align-items: center; gap: 5px; margin: 10px 0 0 52px; padding: 0; border: 0; background: none; color: var(--link); font: 500 13px var(--body); cursor: pointer }
+.au-more svg { transition: transform .2s }
+.au-more .flip { transform: rotate(180deg) }
+.au-open { margin: 12px 0 2px 52px; display: flex; flex-direction: column; gap: 14px }
+.au-fields { display: flex; flex-wrap: wrap; gap: 12px }
+.au-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); width: 170px }
+.au-field.wide { width: min(360px, 100%) }
+.au-prev-h { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 8px }
+.au-prev { display: flex; flex-direction: column }
+.au-msg { padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); margin-bottom: 8px; max-width: 640px }
+.au-msg-to { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--muted) }
+.au-msg-to b { color: var(--ink); font-weight: 600 }
+.au-ref { margin-left: auto; font-variant-numeric: tabular-nums }
+.au-msg-sub { margin-top: 6px; font-weight: 600; font-size: 13.5px }
+.au-msg-body { margin-top: 4px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap }
+.au .nowrap { white-space: nowrap }
+.au .empty svg { vertical-align: -3px; margin-right: 4px; color: var(--orange) }
+@media (max-width: 760px) {
+  .au-rule { padding: 14px }
+  .au-top { flex-wrap: wrap }
+  .au-side { flex-direction: row-reverse; align-items: center; width: 100%; justify-content: flex-end; padding-left: 52px }
+  .au-rule .alert, .au-warn, .au-more, .au-open { margin-left: 0 }
+  .au-field { width: calc(50% - 6px) }
+}
+.au-table { overflow-x: auto }

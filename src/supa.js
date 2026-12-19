@@ -39,3 +39,5 @@ export async function ask(messages, onText, signal) {
   const reader = r.body.getReader(), dec = new TextDecoder()
   for (;;) { const { done, value } = await reader.read(); if (done) break; onText(dec.decode(value, { stream: true })) }
 }
+// Automations: preview what would send, or run them now.
+export const automations = (action) => post('automations', { action })
