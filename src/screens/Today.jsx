@@ -45,7 +45,7 @@ export default function Today() {
 
     // Unbilled dockets
     const unbilled = live.filter((j) => j.status === 'completed' && j.docket)
-    const unbilledValue = unbilled.reduce((t, j) => t + priceDocket(j, s.asset[j.assetId]).subtotal, 0)
+    const unbilledValue = unbilled.reduce((t, j) => t + priceDocket(j, s.asset[j.assetId]).total, 0)
 
     // Overdue debtors
     const overdue = s.invoices.filter((i) => i.status !== 'paid' && daysUntil(i.due) < 0).map((i) => ({
@@ -158,7 +158,7 @@ export default function Today() {
         <a href="#board"><span>Jobs today</span><b className="num">{data.today.length}</b><small>{onSite} on site, {toGo} to go</small></a>
         <a href="#board"><span>Crane hours booked</span><b className="num">{data.util}%</b><small>{fmtDay(ws, { day: 'numeric', month: 'short' })} to {fmtDay(we, { day: 'numeric', month: 'short' })}</small></a>
         <a href="#fleet" className="hide-phone"><span>Fleet available</span><b className="num">{avail} of {data.fleet.length}</b><small>{shop ? `${shop} in the workshop` : 'None in the workshop'}</small></a>
-        <a href="#billing"><span>Ready to invoice</span><b className="num">{money(data.unbilledValue)}</b><small>{pl(data.unbilled.length, 'signed docket')}</small></a>
+        <a href="#billing"><span>Ready to invoice</span><b className="num">{money(data.unbilledValue)}</b><small>{pl(data.unbilled.length, 'signed docket')}, inc GST</small></a>
         <a href="#billing" className="bad"><span>Overdue</span><b className="num">{money(data.overdueValue)}</b><small>{pl(data.overdue.length, 'invoice')}, oldest {pl(data.oldest, 'day')}</small></a>
       </div>
 

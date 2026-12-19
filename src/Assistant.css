@@ -78,5 +78,7 @@
 .ai-chips button { padding: 7px 13px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .16); background: rgb(255 255 255 / .07); color: #e3eaf0; font: 500 13px var(--body); cursor: pointer; transition: background .15s, border-color .15s, transform .15s }
 .ai-chips button:hover { background: rgb(255 255 255 / .14); border-color: rgb(255 255 255 / .34); transform: translateY(-1px) }
 .ai-home .ai-note { margin: 12px 0 0; background: rgb(255 177 32 / .16); color: #ffd58a }
-@media (max-width: 760px) { .ai-home { padding: 16px 14px 14px; border-radius: 14px } .ai-home h2 { font-size: 17px } .ai-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px } .ai-chips button { white-space: nowrap } }
+@media (max-width: 760px) { .ai-home { padding: 16px 14px 14px; border-radius: 14px } .ai-home h2 { font-size: 17px } .ai-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px } .ai-chips button { white-space: nowrap; flex: none } }
 @media print { .ai-home { display: none } }
+
+.ai-form textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }

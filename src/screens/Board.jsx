@@ -190,7 +190,7 @@ export default function Board() {
 
   return (
     <div className="board">
-      <PageHead title="Dispatch board" sub="Cranes and crew by day. Drag a job to move it; tickets and clashes are checked.">
+      <PageHead title="Schedule" sub="Cranes and crew by day. Drag a job to move it; tickets and clashes are checked.">
         <div className="board-weeknav">
           <button className="icon-btn" onClick={() => setWeek((w) => w - 1)} aria-label="Previous week"><ChevronLeft size={18} /></button>
           <button className={`btn${week === 0 ? ' dark' : ''}`} onClick={() => { setWeek(0); setPhoneDay(null) }}>This week</button>
