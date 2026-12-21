@@ -93,7 +93,7 @@ export default function App() {
         </div>
         <div className="grow" />
         <button className="hdr-btn only-phone" onClick={() => setSearchOpen(true)} aria-label="Search"><Search size={19} /></button>
-        <button className="hdr-new" onClick={() => go('quote', 'new')}><Plus size={15} /><span className="hide-phone">New quote</span></button>
+        <button className="hdr-new" aria-label="New quote" onClick={() => go('quote', 'new')}><Plus size={15} /><span className="hide-phone">New quote</span></button>
         <a className="hdr-btn hide-phone" href="#operator" title="Operator app" aria-label="Operator app"><Smartphone size={18} /></a>
         <div className="hdr-pop-wrap hide-phone">
           <button className="hdr-btn" onClick={() => setBell((v) => !v)} aria-label="Recent activity" aria-expanded={bell}><Bell size={18} />{counts.newEnq ? <span className="hdr-dot" /> : null}</button>

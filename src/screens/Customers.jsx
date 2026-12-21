@@ -78,7 +78,7 @@ function CustomerList() {
           <div className="grow" />
           <span className="dg-sum small muted num">{sorted.length} customer{sorted.length === 1 ? '' : 's'}</span>
         </div>
-        {sorted.length === 0 ? <Empty>No customers match.</Empty> : (
+        {sorted.length === 0 ? <Empty>{s.customers.length ? 'No customers match.' : 'No customers yet. Add one here, or they’re added when you quote someone new.'}</Empty> : (
           <div className="scroll"><table className="dg tbl-stack cus-tbl">
             <thead><tr>
               <SortTh k="name" sort={sort} setSort={setSort}>Customer</SortTh>

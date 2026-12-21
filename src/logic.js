@@ -31,13 +31,15 @@ export function expiryState(date, soon = 30) {
   return { state: 'ok', days, label: `Valid to ${fmtDay(date, { day: 'numeric', month: 'short', year: 'numeric' })}` }
 }
 
+const pctText = (v) => `${+(v * 100).toFixed(1)}%`
+
 // Loading for a job start: weekday daytime 0, after hours / Saturday +25%, Sunday +50%.
 export function loadingFor(date, start = '07:00') {
   const dow = parseDay(date).getDay()
-  if (dow === 0) return { pct: rateCard.sunday, label: `Sunday / public holiday +${rateCard.sunday}%` }
-  if (dow === 6) return { pct: rateCard.afterHours, label: `Saturday +${rateCard.afterHours}%` }
+  if (dow === 0) return { pct: rateCard.sunday, label: `Sunday / public holiday +${pctText(rateCard.sunday)}` }
+  if (dow === 6) return { pct: rateCard.afterHours, label: `Saturday +${pctText(rateCard.afterHours)}` }
   const m = toMin(start)
-  if (m < 360 || m >= 1080) return { pct: rateCard.afterHours, label: `After hours +${rateCard.afterHours}%` }
+  if (m < 360 || m >= 1080) return { pct: rateCard.afterHours, label: `After hours +${pctText(rateCard.afterHours)}` }
   return { pct: 0, label: 'Ordinary hours' }
 }
 

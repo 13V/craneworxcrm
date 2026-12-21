@@ -92,7 +92,7 @@ function JobList() {
           <div className="grow" />
           <span className="dg-sum small muted num">{rows.length} job{rows.length === 1 ? '' : 's'}, {money(total)} ex GST</span>
         </div>
-        {rows.length === 0 ? <Empty>No jobs match. Try another view or clear the filters.</Empty> : (
+        {rows.length === 0 ? <Empty>{s.jobs.length ? 'No jobs match. Try another view or clear the filters.' : 'No jobs yet. A job is created when a quote is marked accepted.'}</Empty> : (
           <div className="scroll"><table className="dg tbl-stack jobs-tbl">
             <thead><tr>
               <SortTh k="id" sort={sort} setSort={setSort}>Job #</SortTh>

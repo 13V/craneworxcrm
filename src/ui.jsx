@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Children, cloneElement, isValidElement, useEffect, useRef, useState } from 'react'
 import { X, CheckCircle2, AlertTriangle, ShieldAlert, Info } from 'lucide-react'
 import { expiryState, statusMeta, initials } from './logic.js'
 import { supa } from './supa.js'
@@ -108,6 +108,21 @@ export function Alert({ tone = 'blue', children }) {
 }
 
 export function Modal({ title, onClose, children, foot, wide }) {
+  const box = useRef(null)
+  // Move into the window when it opens, keep Tab inside it, and go back to where they were on close.
+  useEffect(() => {
+    const from = document.activeElement, el = box.current
+    if (el && !el.contains(from)) el.focus()
+    return () => { if (from?.isConnected) from.focus?.() }
+  }, [])
+  const trap = (e) => {
+    if (e.key !== 'Tab') return
+    const f = [...box.current.querySelectorAll('a[href], button, input, select, textarea, [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null)
+    if (!f.length) return
+    const first = f[0], last = f[f.length - 1], at = document.activeElement
+    if (e.shiftKey && (at === first || at === box.current)) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
+  }
   useEffect(() => {
     const f = (e) => e.key === 'Escape' && onClose()
     addEventListener('keydown', f)
@@ -116,7 +131,7 @@ export function Modal({ title, onClose, children, foot, wide }) {
   }, [onClose])
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onKeyDown={trap} style={{ outline: 'none' }}>
         <div className="modal-head"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
         <div className="modal-body">{children}</div>
         {foot && <div className="modal-foot">{foot}</div>}
@@ -126,7 +141,9 @@ export function Modal({ title, onClose, children, foot, wide }) {
 }
 
 export function Field({ label, children }) {
-  return <div className="field"><span className="lab">{label}</span>{children}</div>
+  // Name the input after its label, so screen readers and voice control can find it.
+  const named = typeof label !== 'string' ? children : Children.map(children, (c) => (isValidElement(c) && ['input', 'select', 'textarea'].includes(c.type) && !c.props['aria-label'] ? cloneElement(c, { 'aria-label': label }) : c))
+  return <div className="field"><span className="lab">{label}</span>{named}</div>
 }
 
 export function Seg({ value, options, onChange, label }) {

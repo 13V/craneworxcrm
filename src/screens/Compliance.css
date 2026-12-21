@@ -52,3 +52,7 @@
 @media (min-width: 901px) and (max-width: 1500px) {
   .comp-table .comp-type, .comp-table .comp-ref-h, .comp-table td.comp-ref { display: none }
 }
+
+/* Long permit names wrap instead of squeezing the job name */
+.comp-paper + .list .li > .badge { white-space: normal; max-width: 45%; text-align: left }
+.comp-paper + .list .li > .grow { min-width: 45% }
