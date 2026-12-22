@@ -113,7 +113,7 @@ async function collect(cfg: Record<string, Doc>, wanted: string[], ignoreClock: 
       const c = cust.get(q.customerId), k = contactOf(c, q.contact);
       if (!validEmail(k?.email)) continue;
       out.push({ rule: "quote_followup", ref: q.id, stamp: "", channel: "email", to: k.email, who: `${k.name} (${c?.name})`, subject: `Following up quote ${q.id} from Craneworx`,
-        text: `Hi ${first(k.name)},\n\nJust following up on quote ${q.id}${q.title ? ` for ${q.title}` : ""}${q.sentTotal ? ` (${money(q.sentTotal)} inc GST)` : ""}, sent on ${nice(q.sentOn)}.\n\nHappy to answer any questions or lock in a date. Reply to this email or call ${company.phone}.\n\n${sign}`,
+        text: `Hi ${first(k.name)},\n\nJust following up on quote ${q.id}${q.title ? ` for ${q.title}` : ""}${q.sentTotal ? ` (${money(q.sentTotal)} inc GST)` : ""}, sent on ${nice(q.sentOn)}.${q.linkUrl ? `\n\nYou can read it and accept it here: ${q.linkUrl}` : ""}\n\nHappy to answer any questions or lock in a date. Reply to this email or call ${company.phone}.\n\n${sign}`,
         summary: `Quote ${q.id} followed up with ${k.name} (${c?.name})`, after: () => patchDoc("quotes", q.id, { followedUp: now.date }) });
     }
   }

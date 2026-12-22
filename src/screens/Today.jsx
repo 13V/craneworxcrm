@@ -66,6 +66,8 @@ export default function Today() {
     const att = []
     live.filter((j) => !j.assetId && j.date >= TODAY).forEach((j) => att.push({ tone: 'red', Icon: CalendarX, href: `#job-${j.id}`,
       t: `${j.id} has no crane or operator`, sub: `${j.title}, ${s.customer[j.customerId]?.name}, ${fmtDay(j.date)}`, cta: 'Allocate' }))
+    live.filter((j) => j.acceptedOnline && j.assetId && !j.operatorId && j.date >= TODAY).forEach((j) => att.push({ tone: 'orange', Icon: FileText, href: `#job-${j.id}`,
+      t: `${j.id} accepted online, needs a crew`, sub: `${j.title}, ${s.customer[j.customerId]?.name}, ${fmtDay(j.date)}`, cta: 'Allocate' }))
     s.enquiries.filter((e) => e.status === 'new').forEach((e) => att.push({ tone: 'orange', Icon: Inbox, href: '#enquiries',
       t: `New enquiry from ${e.name}`, sub: [e.liftType, e.where].filter(Boolean).join(', '), cta: 'Reply' }))
     s.crew.forEach((p) => {
@@ -86,7 +88,7 @@ export default function Today() {
         sub: a.status === 'workshop' ? 'In the workshop, blocked from bookings' : a.rego, cta: 'Fleet' }))
     })
     s.quotes.filter((q) => q.status === 'sent').forEach((q) => att.push({ tone: 'blue', Icon: FileText, href: `#quote-${q.id}`,
-      t: `${q.id} sent ${daysUntil(q.created) === 0 ? 'today' : pl(-daysUntil(q.created), 'day') + ' ago'}, no answer`, sub: `${q.title}, ${s.customer[q.customerId]?.name}`, cta: 'Follow up' }))
+      t: `${q.id} sent ${daysUntil(q.created) === 0 ? 'today' : pl(-daysUntil(q.created), 'day') + ' ago'}, ${q.linkViewedAt ? 'opened, ' : ''}no answer`, sub: `${q.title}, ${s.customer[q.customerId]?.name}`, cta: 'Follow up' }))
     overdue.forEach((i) => att.push({ tone: 'red', Icon: Receipt, href: '#billing',
       t: `${i.id} overdue ${pl(-daysUntil(i.due), 'day')}, ${money(i.amount)}`, sub: s.customer[i.customerId]?.name, cta: 'Chase' }))
     const rank = { red: 0, orange: 1, amber: 2, blue: 3 }

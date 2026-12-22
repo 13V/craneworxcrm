@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Phone, Globe, FileText, Send, CheckCircle2, XCircle, Save, ArrowRight, Settings as Cog, Plus, Clock } from 'lucide-react'
-import logo from '../assets/logo.webp'
+import { Phone, Globe, FileText, Send, CheckCircle2, XCircle, Save, ArrowRight, Settings as Cog, Plus, Clock, Eye, Link2, Copy } from 'lucide-react'
 import { useStore, go, sendResult } from '../store.jsx'
 import { quoteEmail } from '../emails.js'
 import { company, rateCard, day, TODAY } from '../data.js'
@@ -8,6 +7,7 @@ import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, pct
 import { useUnsaved } from '../unsaved.js'
 import { PageHead, Card, Stat, Badge, Alert, Modal, Field, Seg, Empty } from '../ui.jsx'
 import Allocate from '../Allocate.jsx'
+import QuoteDoc from '../QuoteDoc.jsx'
 import './Enquiries.css'
 
 const enqTone = { new: ['hi', 'New'], contacted: ['blue', 'Contacted'], quoted: ['green', 'Quoted'], lost: ['', 'Lost'] }
@@ -20,6 +20,19 @@ export function quotePrice(s, q) {
   // Once a quote has gone out, its total stays what the customer was sent, even if rates change later.
   return q.sentTotal != null && q.status && q.status !== 'draft' ? { ...est, total: q.sentTotal } : est
 }
+
+// The parts of a sent quote the customer agreed to. If any differ from what was sent, their link is on hold.
+const changedSinceSent = (q) => q.status === 'sent' && !!q.sentSnap && Object.entries(q.sentSnap).some(([k, v]) => {
+  const now = q[k]
+  return v && typeof v === 'object' ? Object.keys(v).some((x) => v[x] !== now?.[x]) : (v ?? null) !== (now ?? null)
+})
+const stampText = (at) => (at ? `${dayLabel(at)} ${time12(at.slice(11))}` : '')
+// The booking a quote turns into, whether the office or the customer accepts it.
+const jobFrom = (id, d) => ({
+  customerId: d.customerId, contact: d.contact, title: d.title, address: d.address, suburb: suburbOf(d.address),
+  date: d.date, start: d.start, estHours: Math.max(1, d.estHours), travel: d.travel, assetId: d.assetId, operatorId: null, dogmanId: null,
+  status: 'booked', po: '', load: d.load, liftPlan: 'Level 1', swms: false, permits: [], quoteId: id, siteNotes: d.notes,
+})
 
 const ageLabel = (d) => { const n = -daysUntil(d); return n <= 0 ? 'Created today' : n === 1 ? 'Created yesterday' : `Created ${n} days ago` }
 
@@ -139,7 +152,7 @@ function QuotePipeline() {
                     <div className="spread"><span className="small muted num">{q.id}</span><b className="num">{money(q.price.total)}</b></div>
                     <div className="enq-qtitle">{q.title}</div>
                     <div className="small">{s.customer[q.customerId]?.name || 'New customer'}</div>
-                    <div className="spread small muted"><span>Lift {dayLabel(q.date)}</span><span className="row nowrap"><Clock size={12} />{ageLabel(q.created)}</span></div>
+                    <div className="spread small muted"><span>Lift {dayLabel(q.date)}</span><span className="row nowrap">{st === 'sent' && q.linkViewedAt ? <><Eye size={12} />Opened {stampText(q.linkViewedAt)}</> : <><Clock size={12} />{ageLabel(q.created)}</>}</span></div>
                   </a>
                 ))}
               </div>
@@ -260,35 +273,43 @@ function QuoteBuilder({ param }) {
   }
 
   const guard = (fn) => async () => { if (busy) return; setBusy(true); try { await fn() } finally { setBusy(false) } }
-  const saveDraft = guard(async () => { const r = await persist({}, null); if (!r) return; s.notify(`${r.id} saved as a draft`); if (!quoteId) go('quote', r.id) })
+  const saveDraft = guard(async () => { const r = await persist({}, null); if (!r) return; s.notify(status === 'draft' ? `${r.id} saved as a draft` : `${r.id} saved`); if (!quoteId) go('quote', r.id) })
   const saveAndLeave = guard(async () => { const r = await persist({}, null); if (!r) return; s.notify(`${r.id} saved`); leaving.leave() })
   const stay = () => { leaving.stay(); setLeaving(null) }
   const lose = guard(async () => { const r = await persist({ status: 'lost' }, `Quote ${quoteId || 'this quote'} marked lost`); if (r) s.notify(`${r.id} marked as lost`) })
-  const openSend = () => { setSendTo({ sms: !!contactPhone, phone: contactPhone || '', email: !!contactEmail, address: contactEmail || '' }); setSendOpen(true) }
-  // Saves the quote with the price frozen at what the customer is sent, then texts and emails it.
+  const openSend = () => { setSendTo({ sms: !!contactPhone && !!s.links?.sms, phone: contactPhone || '', email: !!contactEmail && !!s.links?.email, address: contactEmail || '' }); setSendOpen(true) }
+  // Saves the quote, makes the customer's link with the price frozen at what they're shown, then texts and emails it.
   const send = guard(async () => {
-    const r = await persist({ status: 'sent', sentOn: TODAY, sentTotal: price.total }, `Quote ${quoteId || 'this quote'} sent to ${custName}`)
+    const r = await persist({}, null)
     if (!r) return
+    const { id, customerId, data } = r
     const who = f.contact || custName
-    const out = []
-    if (sendTo.sms) out.push(sendResult(await s.sendSms(sendTo.phone, smsFor(r.id), r.id), 'Text', who))
-    if (sendTo.email) {
-      const m = quoteEmail({ id: r.id, contact: who, f, price, valid, terms: cust?.terms, from: s.me.name })
-      out.push(sendResult(await s.sendEmail(sendTo.address, m.subject, m, r.id), 'Email', who))
+    const view = {
+      id, custName, contact: f.contact, craneName: asset.name, price, valid, terms: cust?.terms || null, issued: TODAY,
+      f: { title: data.title, address: f.address, date: f.date, start: f.start, loadDesc: f.loadDesc, weight: f.weight, radius: f.radius, notes: f.notes },
+      company: { name: company.name, yard: company.yard, phone: company.phone, email: company.email, serviceArea: company.serviceArea },
+      rate: { minHours: rateCard.minHours, quoteValidDays: rateCard.quoteValidDays, cancellation: rateCard.cancellation },
     }
-    s.notify(out.length ? out.join('. ') : `${r.id} marked as sent`, out.some((x) => /not sent/.test(x)) ? 'err' : 'ok')
+    const linkUrl = await s.sendQuoteLink(id, { ...data, customerId, sentOn: TODAY, sentTotal: price.total }, view, jobFrom(id, data), day(rateCard.quoteValidDays), `Quote ${id} sent to ${custName}`)
+    if (!linkUrl) return
+    const out = []
+    if (sendTo.sms) out.push(sendResult(await s.sendSms(sendTo.phone, smsFor(id, linkUrl), id), 'Text', who))
+    if (sendTo.email) {
+      const m = quoteEmail({ id, contact: who, f, price, valid, terms: cust?.terms, from: s.me.name, link: linkUrl })
+      out.push(sendResult(await s.sendEmail(sendTo.address, m.subject, m, id), 'Email', who))
+    }
+    s.notify(out.length ? out.join('. ') : `${id} marked as sent. Copy the link to share it`, out.some((x) => /not sent/.test(x)) ? 'err' : 'ok')
     setSendOpen(false)
-    if (!quoteId) go('quote', r.id)
+    if (!quoteId) go('quote', id)
   })
+  const copy = async (text, done) => {
+    try { await navigator.clipboard.writeText(text); s.notify(done) } catch { s.notify('Couldn’t copy. Press and hold the link to copy it', 'err') }
+  }
   const accept = guard(async () => {
     const r = await persist({ status: 'accepted' })
     if (!r) return
-    const { id, customerId, data } = r
-    const job = {
-      customerId, contact: data.contact, title: data.title, address: data.address, suburb: suburbOf(data.address),
-      date: data.date, start: data.start, estHours: Math.max(1, data.estHours), travel: data.travel, assetId: data.assetId, operatorId: null, dogmanId: null,
-      status: 'booked', po: '', load: data.load, liftPlan: 'Level 1', swms: false, permits: [], quoteId: id, siteNotes: data.notes,
-    }
+    const { id, data } = r
+    const job = jobFrom(id, data)
     const jobId = await s.addJob(job, (n) => `${id} accepted, booked as ${n}`)
     if (!jobId) return
     s.updateQuote(id, { jobId })
@@ -296,8 +317,10 @@ function QuoteBuilder({ param }) {
     setAllocJob({ ...job, id: jobId })
   })
 
-  const smsFor = (id) => `Hi ${(f.contact || custName).split(' ')[0]}, your Craneworx quote ${id} for "${f.title || 'your lift'}" on ${fmtLong(f.date)} at ${time12(f.start)} is ${money(price.total, true)} inc GST, valid until ${valid}. To lock in the date call or text us on ${company.phone}. Thanks, Craneworx`
-  const msgText = smsFor(displayId)
+  const smsFor = (id, link) => `Hi ${(f.contact || custName).split(' ')[0]}, your Craneworx quote ${id} for "${f.title || 'your lift'}" on ${fmtLong(f.date)} at ${time12(f.start)} is ${money(price.total, true)} inc GST, valid until ${valid}. See it and accept it here: ${link} Questions? Call ${company.phone}. Craneworx`
+  const msgText = smsFor(displayId, `${location.host}/q#…`)
+  const isAccepted = status === 'accepted' || !!quote?.jobId
+  const paused = !!quote && changedSinceSent(quote)
 
   if (missingQuote) return (
     <>
@@ -316,6 +339,22 @@ function QuoteBuilder({ param }) {
 
       <div className="enq-builder">
         <div className="stack">
+          {quote?.linkUrl && status !== 'draft' && (
+            <Card title="Customer’s link" action={status === 'sent' && !paused && <span className="row nowrap" style={{ gap: 6 }}>
+              <button className="btn sm" onClick={() => copy(quote.linkUrl, 'Link copied')}><Link2 size={14} />Copy link</button>
+              <button className="btn sm" onClick={() => copy(smsFor(quoteId, quote.linkUrl), 'Message copied, paste it into a text')}><Copy size={14} />Copy message</button></span>}>
+              <div className="card-body stack">
+                {quote.acceptedVia === 'link' ? <Alert tone="green"><b>Accepted online</b> by {quote.acceptedBy}, {stampText(quote.acceptedAt)}. Booked as <a href={`#job-${quote.jobId}`}>{quote.jobId}</a>. Check the crane is free and allocate a crew.</Alert>
+                  : status === 'accepted' ? <div className="small muted">Accepted. The customer’s link now says the job is booked.</div>
+                  : status === 'lost' ? <Alert tone="red">{quote.lostVia === 'link' ? <><b>Declined online.</b> {quote.lostReason || 'No reason given.'}</> : 'Marked lost. The customer’s link no longer works.'} You can send the quote again if things change.</Alert>
+                  : paused ? <Alert tone="amber"><b>The link is on hold.</b> This quote has changed since it was sent, so the customer can’t accept the old version. Send it again to give them a new link.</Alert>
+                  : <>
+                    <a className="enq-link" href={quote.linkUrl} onClick={(e) => { e.preventDefault(); copy(quote.linkUrl, 'Link copied') }}>{quote.linkUrl.replace(/^https?:\/\//, '')}</a>
+                    <div className="small muted">{quote.linkViewedAt ? `Opened ${stampText(quote.linkViewedAt)}, no answer yet.` : 'Not opened yet.'} The customer can accept until {fmtDay(quote.linkExpires < quote.date ? quote.linkExpires : quote.date)}.</div>
+                  </>}
+              </div>
+            </Card>
+          )}
           <Card title="Customer">
             <div className="card-body stack">
               <Field label="Customer">
@@ -395,9 +434,9 @@ function QuoteBuilder({ param }) {
           </Card>
 
           <div className="enq-btns">
-            <button className="btn" disabled={!canSave || busy} onClick={saveDraft}><Save size={16} />Save draft</button>
-            <button className="btn primary" disabled={!canSave || busy} onClick={openSend}><Send size={16} />{status === 'sent' ? 'Send again' : 'Send to customer'}</button>
-            <button className="btn dark" disabled={!canSave || busy || status === 'accepted'} onClick={accept}><CheckCircle2 size={16} />Mark accepted</button>
+            <button className="btn" disabled={!canSave || busy} onClick={saveDraft}><Save size={16} />{status === 'draft' ? 'Save draft' : 'Save changes'}</button>
+            <button className="btn primary" disabled={!canSave || busy || isAccepted} onClick={openSend}><Send size={16} />{status === 'sent' ? 'Send again' : 'Send to customer'}</button>
+            <button className="btn dark" disabled={!canSave || busy || isAccepted} onClick={accept}><CheckCircle2 size={16} />Mark accepted</button>
             <button className="btn ghost danger" disabled={!canSave || busy || status === 'lost'} onClick={lose}><XCircle size={16} />Mark lost</button>
           </div>
           {!canSave && <div className="small muted">Choose a customer, add a job title and pick a crane to save or send.</div>}
@@ -405,7 +444,7 @@ function QuoteBuilder({ param }) {
 
         <div className="enq-preview-wrap">
           <div className="small muted enq-preview-label">Live preview, what the customer sees</div>
-          <QuoteDoc id={displayId} custName={custName} contact={f.contact} phone={contactPhone} f={f} asset={asset} price={price} valid={valid} terms={cust?.terms} />
+          <QuoteDoc id={displayId} custName={custName} contact={f.contact} phone={contactPhone} f={f} craneName={asset?.name} price={price} valid={valid} terms={cust?.terms} />
         </div>
       </div>
 
@@ -420,7 +459,7 @@ function QuoteBuilder({ param }) {
       {sendOpen && (
         <Modal title={`Send quote ${displayId}`} onClose={() => setSendOpen(false)}
           foot={<><button className="btn" onClick={() => setSendOpen(false)}>Cancel</button><button className="btn primary" disabled={busy} onClick={send}><Send size={16} />{busy ? 'Sending…' : sendTo.sms || sendTo.email ? 'Send now' : 'Mark as sent'}</button></>}>
-          {!s.links?.sms && !s.links?.email && <Alert tone="amber"><b>Texts and email aren’t connected yet.</b> The quote will be saved as sent, but nothing goes to the customer until they’re set up in <a href="#settings">Settings</a>.</Alert>}
+          {!s.links?.sms && !s.links?.email && <Alert tone="amber"><b>Texts and email aren’t connected yet.</b> Mark it as sent, then copy the customer’s link and text it from your own phone. Set up sending in <a href="#settings">Settings</a>.</Alert>}
           <label className="check"><input type="checkbox" checked={sendTo.sms} onChange={(e) => setSendTo((x) => ({ ...x, sms: e.target.checked }))} />Text it to {f.contact || custName}{!s.links?.sms && ' (SMS not connected)'}</label>
           {sendTo.sms && <>
             <Field label="Mobile"><input className="input" type="tel" value={sendTo.phone} onChange={(e) => setSendTo((x) => ({ ...x, phone: e.target.value }))} /></Field>
@@ -429,71 +468,11 @@ function QuoteBuilder({ param }) {
           <label className="check"><input type="checkbox" checked={sendTo.email} onChange={(e) => setSendTo((x) => ({ ...x, email: e.target.checked }))} />Email the full quote{!s.links?.email && ' (email not connected)'}</label>
           {sendTo.email && <>
             <Field label="Email address"><input className="input" type="email" value={sendTo.address} onChange={(e) => setSendTo((x) => ({ ...x, address: e.target.value }))} /></Field>
-            <div className="small muted">Subject “Craneworx quote {displayId}: {f.title}”. The email carries every line of the quote shown in the preview, and replies come to {company.email}.</div>
+            <div className="small muted">Subject “Craneworx quote {displayId}: {f.title}”. The email has every line of the quote and a button to accept it, and replies come to {company.email}.</div>
           </>}
         </Modal>
       )}
       {allocJob && <Allocate job={allocJob} title="Allocate crane and crew" onClose={() => { setAllocJob(null); go('job', allocJob.id) }} />}
     </>
-  )
-}
-
-function QuoteDoc({ id, custName, contact, phone, f, asset, price, valid, terms }) {
-  return (
-    <article className="enq-doc" aria-label={`Quote ${id} preview`}>
-      <header className="enq-doc-head">
-        <img src={logo} alt="Craneworx crane hire service" />
-        <div className="enq-doc-co">
-          <div>{company.yard}</div>
-          <div>{company.phone}, {company.email}</div>
-        </div>
-      </header>
-      <div className="enq-doc-title">
-        <div>
-          <div className="display enq-doc-h">Quote</div>
-          <div className="enq-doc-meta num">{id}, issued {fmtDay(TODAY, { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-        </div>
-        <div className="enq-doc-valid">Valid for {rateCard.quoteValidDays} days<br /><b>until {valid}</b></div>
-      </div>
-      <div className="enq-doc-grid">
-        <div><span>Prepared for</span><b>{custName}</b>{contact && <div>{contact}{phone ? `, ${phone}` : ''}</div>}</div>
-        <div><span>Job</span><b>{f.title || 'Job title'}</b><div>{f.address || 'Site address'}</div><div>{fmtLong(f.date)}, {time12(f.start)} start</div></div>
-      </div>
-      {(f.loadDesc || f.weight) && (
-        <div className="enq-doc-load">Load: {f.loadDesc || 'not described'}{Number(f.weight) ? `, ${Number(f.weight).toLocaleString('en-AU')} kg` : ''}{Number(f.radius) ? ` at ${f.radius} m radius` : ''}</div>
-      )}
-      <table className="enq-doc-lines">
-        <thead><tr><th>Item</th><th className="r">Qty</th><th className="r">Rate</th><th className="r">Amount</th></tr></thead>
-        <tbody>
-          {price.lines.length === 0 && <tr><td colSpan={4} className="enq-doc-empty">Pick a crane to price the job.</td></tr>}
-          {price.lines.map((l) => (
-            <tr key={l.label}>
-              <td>{l.label}{l.note && <small>{l.note}</small>}</td>
-              <td className="r num">{l.unit ? `${l.qty} ${l.unit}` : l.qty}</td>
-              <td className="r num">{money(l.rate, true)}</td>
-              <td className="r num">{money(l.amount, true)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {price.loading?.pct > 0 && <div className="enq-doc-note">Rates include the {price.loading.label.replace('After', 'after').replace('Public', 'public')} loading for the start time.</div>}
-      <div className="enq-doc-totals num">
-        <div><span>Subtotal</span><span>{money(price.subtotal, true)}</span></div>
-        <div><span>GST 10%</span><span>{money(price.gst, true)}</span></div>
-        <div className="enq-doc-total"><span>Total inc GST</span><span>{money(price.total, true)}</span></div>
-      </div>
-      {f.notes && <div className="enq-doc-notes"><b>Notes</b><p>{f.notes}</p></div>}
-      <div className="enq-doc-terms">
-        <b>Terms</b>
-        <ul>
-          <li>Minimum hire is {rateCard.minHours} hours on site{asset ? ` for the ${asset.name}` : ''}, charged from arrival on site.</li>
-          <li>Travel is charged yard to yard from {company.yard.split(',')[1]?.trim() || 'Wingfield'}.</li>
-          <li>Cancellation: {rateCard.cancellation.toLowerCase()}.</li>
-          <li>Payment terms: {terms && terms !== 'Pay on completion' ? `${terms} on your account` : 'payment on completion'}. Extra time on site is charged at the hourly rate.</li>
-          <li>The customer provides safe access and ground able to take the crane’s outrigger or wheel loads.</li>
-        </ul>
-      </div>
-      <footer className="enq-doc-foot">{company.name}, {company.serviceArea}</footer>
-    </article>
   )
 }

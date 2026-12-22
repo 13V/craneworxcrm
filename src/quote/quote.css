@@ -1,0 +1,55 @@
+/* The customer's quote page. Stands on its own: none of the office styles load here. */
+@font-face {
+  font-family: 'Inter Variable'; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url(../assets/fonts/inter-latin-wght-normal.woff2) format('woff2-variations');
+}
+:root { color-scheme: light; --shadow: 0 1px 2px rgb(16 24 40 / .06), 0 6px 20px rgb(16 24 40 / .06) }
+* { box-sizing: border-box; min-width: 0 }
+html { -webkit-text-size-adjust: 100% }
+body { margin: 0; background: #eef1f4; color: #1c2834; font: 16px/1.5 'Inter Variable', system-ui, sans-serif }
+h1, h2, p { margin: 0 }
+button, input, textarea { font: inherit; color: inherit }
+table { border-collapse: collapse; width: 100% }
+th { text-align: left; font-weight: 600 }
+.r { text-align: right }
+.num { font-variant-numeric: tabular-nums }
+.display { font-weight: 750; line-height: 1.1 }
+.q-hdr { background: #1c2834; padding: 14px 16px; text-align: center }
+.q-hdr img { height: 34px; width: auto; display: block; margin: 0 auto }
+.q-main { max-width: 760px; margin: 0 auto; padding: 20px 14px 130px; display: grid; gap: 16px }
+.q-msg { text-align: center; padding: 60px 0; color: #5b6772 }
+.q-top h1 { font-size: 24px; line-height: 1.25; text-wrap: balance }
+.q-top p { color: #4d5964; margin-top: 4px }
+.q-end { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 30px 22px; text-align: center; display: grid; gap: 8px; justify-items: center }
+.q-end h1 { font-size: 24px; line-height: 1.25; text-wrap: balance }
+.q-end p { color: #4d5964; max-width: 46ch }
+.q-end.good svg { color: #1f7a3e }
+.q-contact { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap }
+.q-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 9px; border: 1px solid #c5cdd5; background: #fff; font-weight: 600; text-decoration: none; color: #1c2834; cursor: pointer; white-space: nowrap }
+.q-btn:focus-visible, .q-sheet input:focus-visible, .q-sheet textarea:focus-visible { outline: 3px solid #1f6fc4; outline-offset: 2px }
+.q-btn.go { background: #c0560a; border-color: #c0560a; color: #fff }
+.q-btn.no { background: #b42318; border-color: #b42318; color: #fff }
+.q-btn:disabled { opacity: .6; cursor: default }
+.q-bar { position: fixed; inset: auto 0 0; background: #fff; border-top: 1px solid #d9dfe5; box-shadow: 0 -6px 20px rgb(16 24 40 / .08); padding: 12px 14px calc(12px + env(safe-area-inset-bottom)) }
+.q-bar > div { max-width: 732px; margin: 0 auto; display: flex; align-items: center; gap: 10px }
+.q-price { flex: 1; display: grid; line-height: 1.3 }
+.q-price b { font-size: 20px; font-variant-numeric: tabular-nums }
+.q-price span { font-size: 13px; color: #5b6772 }
+.q-sheet { position: fixed; inset: 0; background: rgb(16 24 40 / .5); display: grid; align-items: center; justify-items: center; padding: 14px; overflow-y: auto }
+.q-sheet form { background: #fff; border-radius: 14px; padding: 22px; width: min(480px, 100%); display: grid; gap: 14px }
+.q-sheet h2 { font-size: 20px }
+.q-sheet label { display: grid; gap: 5px; font-weight: 600; font-size: 15px }
+.q-sheet label i { font-style: normal; font-weight: 400; color: #5b6772 }
+.q-sheet label:has(i) { grid-template-columns: auto 1fr; column-gap: 5px }
+.q-sheet input, .q-sheet textarea { grid-column: 1 / -1; width: 100%; border: 1px solid #aeb8c2; border-radius: 8px; padding: 11px 12px; font-weight: 400; font-size: 16px; background: #fff; resize: vertical }
+.q-fine { font-size: 13px; color: #5b6772 }
+.q-err { color: #b42318; font-size: 14px; font-weight: 600 }
+.q-acts { display: flex; gap: 10px }
+.q-acts .q-btn { flex: 1 }
+@media (max-width: 480px) {
+  .q-bar > div { flex-wrap: wrap }
+  .q-price { flex-basis: 100% }
+  .q-bar .q-btn.go { flex: 1 }
+  .q-main { padding-bottom: 180px }
+}
+@media print { .q-bar, .q-contact, .q-hdr { display: none } }

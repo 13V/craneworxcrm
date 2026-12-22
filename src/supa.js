@@ -1,8 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-
-// Public values: the database only answers to signed-in staff.
-const URL = 'https://zgycuxfpiphybgoabrrl.supabase.co'
-const KEY = 'sb_publishable_jsqynEG92Tb9FUXtlszjkw_k5sp5ioH'
+import { URL, KEY } from './config.js'
 
 export const supa = createClient(URL, KEY)
 

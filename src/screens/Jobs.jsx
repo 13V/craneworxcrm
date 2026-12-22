@@ -223,7 +223,7 @@ function JobDetail({ id }) {
   const inv = s.invoices.find((i) => i.id === job.invoiceId)
   const d = job.docket
   const timeline = [
-    { t: job.quoteId ? `Booked from quote ${job.quoteId}` : 'Job booked', done: true, href: job.quoteId ? `#quote-${job.quoteId}` : null },
+    { t: job.quoteId ? `${job.acceptedOnline ? 'Accepted online' : 'Booked'} from quote ${job.quoteId}` : 'Job booked', done: true, href: job.quoteId ? `#quote-${job.quoteId}` : null },
     { t: asset && operator ? `Allocated: ${asset.name}, ${operator.name}${dogman ? ` and ${dogman.name}` : ''}` : 'Crane and crew allocated', done: !!(asset && operator) },
     { t: 'ETA text sent to the customer', done: !!job.etaSentAt || pastSite, at: job.etaSentAt ? time12(job.etaSentAt.slice(11)) : null },
     { t: 'Arrived on site', done: !!(job.live?.arrived || d?.start), at: job.live?.arrived ? time12(job.live.arrived) : d?.start ? time12(d.start) : null },

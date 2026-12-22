@@ -1,5 +1,6 @@
 {
   "framework": "vite",
+  "rewrites": [{ "source": "/q", "destination": "/q.html" }],
   "headers": [
     { "source": "/(.*)", "headers": [
       { "key": "X-Robots-Tag", "value": "noindex, nofollow" },

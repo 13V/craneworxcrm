@@ -66,6 +66,7 @@ export function StoreProvider({ me, onSignOut, children }) {
       setState((s) => {
         if (p.eventType === 'DELETE') return { ...s, [t]: s[t].filter((x) => x.id !== p.old.id) }
         const doc = p.new.doc
+        if (t === 'quotes' && doc.acceptedVia === 'link' && s.quotes.some((x) => x.id === doc.id && x.status === 'sent')) setTimeout(() => notify(`${doc.acceptedBy} accepted ${doc.id}. It’s booked as ${doc.jobId}`))
         return { ...s, [t]: s[t].some((x) => x.id === doc.id) ? s[t].map((x) => (x.id === doc.id ? doc : x)) : [...s[t], doc].sort(byNum) }
       })
     }))
@@ -81,7 +82,7 @@ export function StoreProvider({ me, onSignOut, children }) {
     const wake = () => { if (document.visibilityState !== 'visible') return; if (day(0) !== TODAY && !hasUnsaved()) location.reload(); else { loadAll(); loadSeq() } }
     document.addEventListener('visibilitychange', wake)
     return () => { supa.removeChannel(ch); document.removeEventListener('visibilitychange', wake) }
-  }, [loadAll, loadSeq, loadLinks])
+  }, [loadAll, loadSeq, loadLinks, notify])
 
   const api = useMemo(() => {
     const local = (t, id, patch) => setState((s) => ({ ...s, [t]: s[t].map((x) => (x.id === id ? { ...x, ...patch } : x)) }))
@@ -117,6 +118,14 @@ export function StoreProvider({ me, onSignOut, children }) {
       updateJob: (id, change, msg) => patch('jobs', id, change, msg),
       addJob: (job, msg) => create('jobs', job, msg || ((id) => `Job ${id} booked`)),
       updateQuote: (id, change, msg) => patch('quotes', id, change, msg),
+      // Marks a quote as sent and makes the customer's link. Resolves to the link, or null if it failed.
+      async sendQuoteLink(id, sent, view, job, expires, msg) {
+        const { data: linkUrl, error } = await supa.rpc('send_quote_link', { rec_id: id, sent: clean(sent), view: clean(view), job: clean(job), expires, site: location.origin })
+        if (error) { console.error(error); notify('The quote is saved but wasn’t sent: its link couldn’t be made. Try again.', 'err'); loadAll(); return null }
+        local('quotes', id, { ...clean(sent), status: 'sent', sentSnap: clean(sent), linkUrl, linkExpires: expires, linkViewedAt: null, lostReason: null })
+        log(msg)
+        return linkUrl
+      },
       addQuote: (q) => create('quotes', q, (id) => `Quote ${id} drafted`),
       updateEnquiry: (id, change) => patch('enquiries', id, change),
       async addInvoice(inv, msg) {

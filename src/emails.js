@@ -25,7 +25,7 @@ function totals(subtotal, gst, total, label = 'Total inc GST') {
 }
 const linesText = (lines) => lines.map((l) => `  ${l.label}${l.unit ? `, ${+Number(l.qty).toFixed(2)} ${l.unit} x ${money(l.rate, true)}` : ''}: ${money(l.amount, true)}`).join('\n')
 
-export function quoteEmail({ id, contact, f, price, valid, terms, from }) {
+export function quoteEmail({ id, contact, f, price, valid, terms, from, link }) {
   const subject = `Craneworx quote ${id}: ${f.title}`
   const when = `${fmtLong(f.date)}, ${time12(f.start)} start`
   const termLines = [
@@ -40,10 +40,11 @@ export function quoteEmail({ id, contact, f, price, valid, terms, from }) {
     p(`Here is your quote for <b>${esc(f.title)}</b>${f.address ? ` at ${esc(f.address)}` : ''}, ${esc(when)}.`) +
     linesTable(price.lines) + totals(price.subtotal, price.gst, price.total) +
     (f.notes ? p(`<b>Notes:</b> ${esc(f.notes)}`) : '') +
-    p(`This quote (${esc(id)}) is valid until ${esc(valid)}. To lock in the date, reply to this email or call us on ${esc(company.phone)}.`) +
+    (link ? `<p style="margin:0 0 18px"><a href="${esc(link)}" style="display:inline-block;background:#c0560a;color:#fff;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:8px">View and accept this quote</a></p>` : '') +
+    p(`This quote (${esc(id)}) is valid until ${esc(valid)}. ${link ? 'Accept it with the button above' : 'To lock in the date'}, reply to this email or call us on ${esc(company.phone)}.`) +
     `<p style="margin:0 0 6px;font-size:13px"><b>Terms</b></p><ul style="margin:0 0 14px;padding-left:18px;font-size:13px;color:#444">${termLines.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` +
     p(`Thanks,<br>${esc(from)}<br>Craneworx`))
-  const text = `Hi ${first(contact)},\n\nHere is your quote for ${f.title}${f.address ? ` at ${f.address}` : ''}, ${when}.\n\n${linesText(price.lines)}\n\n  Subtotal: ${money(price.subtotal, true)}\n  GST: ${money(price.gst, true)}\n  Total inc GST: ${money(price.total, true)}\n\n${f.notes ? `Notes: ${f.notes}\n\n` : ''}This quote (${id}) is valid until ${valid}. To lock in the date, reply to this email or call us on ${company.phone}.\n\nTerms\n${termLines.map((t) => `- ${t}`).join('\n')}\n\nThanks,\n${from}\nCraneworx`
+  const text = `Hi ${first(contact)},\n\nHere is your quote for ${f.title}${f.address ? ` at ${f.address}` : ''}, ${when}.\n\n${linesText(price.lines)}\n\n  Subtotal: ${money(price.subtotal, true)}\n  GST: ${money(price.gst, true)}\n  Total inc GST: ${money(price.total, true)}\n\n${f.notes ? `Notes: ${f.notes}\n\n` : ''}This quote (${id}) is valid until ${valid}. ${link ? `Accept it here: ${link}\nOr` : 'To lock in the date,'} reply to this email or call us on ${company.phone}.\n\nTerms\n${termLines.map((t) => `- ${t}`).join('\n')}\n\nThanks,\n${from}\nCraneworx`
   return { subject, html, text }
 }
 
