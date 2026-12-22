@@ -110,3 +110,6 @@ a.board-rh:hover { background: var(--panel-2) }
   .board-weeknav .icon-btn { width: 44px; height: 44px }
 }
 .board-chip:focus-visible { outline: 3px solid color-mix(in srgb, var(--orange) 55%, transparent); outline-offset: 2px }
+
+.board-dh .board-hol { color: light-dark(#a34700, #ffb27a); font-weight: 600 }
+.board-dh.today .board-hol { color: #ffb27a }

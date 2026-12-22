@@ -1,4 +1,5 @@
 import { rateCard, ticketTypes, TODAY } from './data.js'
+import { holidayOn } from './holidays.js'
 
 export const money = (n, cents = false) =>
   (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-AU', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })
@@ -31,12 +32,13 @@ export function expiryState(date, soon = 30) {
   return { state: 'ok', days, label: `Valid to ${fmtDay(date, { day: 'numeric', month: 'short', year: 'numeric' })}` }
 }
 
-const pctText = (v) => `${+(v * 100).toFixed(1)}%`
+export const pctText = (v) => `${+(v * 100).toFixed(1)}%`
 
-// Loading for a job start: weekday daytime 0, after hours / Saturday +25%, Sunday +50%.
+// Loading for a job start: weekday daytime 0, after hours / Saturday, then Sunday / SA public holidays.
 export function loadingFor(date, start = '07:00') {
-  const dow = parseDay(date).getDay()
-  if (dow === 0) return { pct: rateCard.sunday, label: `Sunday / public holiday +${pctText(rateCard.sunday)}` }
+  const dow = parseDay(date).getDay(), hol = holidayOn(date, start)
+  if (hol) return { pct: rateCard.sunday, label: `Public holiday (${hol.name}) +${pctText(rateCard.sunday)}`, holiday: hol.name }
+  if (dow === 0) return { pct: rateCard.sunday, label: `Sunday +${pctText(rateCard.sunday)}` }
   if (dow === 6) return { pct: rateCard.afterHours, label: `Saturday +${pctText(rateCard.afterHours)}` }
   const m = toMin(start)
   if (m < 360 || m >= 1080) return { pct: rateCard.afterHours, label: `After hours +${pctText(rateCard.afterHours)}` }

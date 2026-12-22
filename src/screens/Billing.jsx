@@ -4,7 +4,7 @@ import logo from '../assets/logo.webp'
 import { useStore, sendResult } from '../store.jsx'
 import { invoiceEmail, reminderEmail, statementEmail } from '../emails.js'
 import { TODAY, company, rateCard, ymd } from '../data.js'
-import { money, fmtDay, time12, parseDay, daysUntil, docketHours, priceDocket } from '../logic.js'
+import { money, fmtDay, time12, parseDay, daysUntil, docketHours, priceDocket, pctText } from '../logic.js'
 import { PageHead, Card, Stat, Badge, Alert, Modal, Seg, Empty } from '../ui.jsx'
 import './Billing.css'
 
@@ -269,8 +269,8 @@ export default function Billing() {
             <ul className="bill-rule-list">
               <li><b>{rateCard.minHours} hour minimum</b> per crane hire, charged even on short lifts</li>
               <li><b>Travel yard to yard</b>, Wingfield to site and back, at the crane rate</li>
-              <li><b>After hours and Saturday +{rateCard.afterHours * 100}%</b> (before 6am or after 6pm weekdays)</li>
-              <li><b>Sunday and public holidays +{rateCard.sunday * 100}%</b></li>
+              <li><b>After hours and Saturday +{pctText(rateCard.afterHours)}</b> (before 6am or after 6pm weekdays)</li>
+              <li><b>Sunday and public holidays +{pctText(rateCard.sunday)}</b></li>
               <li><b>Dogman {money(rateCard.dogman)}/hr</b> for site time plus travel, with the same loadings</li>
               <li><b>Permits at cost</b>, such as council road occupancy</li>
               <li><b>GST {rateCard.gst * 100}%</b> added to every invoice</li>

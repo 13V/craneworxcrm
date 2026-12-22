@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Move, Moon, AlertTriangle, CalendarX, Truck,
 import { useStore, go } from '../store.jsx'
 import { TODAY, ymd, ticketTypes } from '../data.js'
 import { parseDay, fmtDay, time12, toMin, expiryState, checkAllocation, loadingFor, initials } from '../logic.js'
+import { holidayOn } from '../holidays.js'
 import { PageHead, Badge, StatusBadge, Avatar, Alert, Modal, Seg } from '../ui.jsx'
 import Allocate from '../Allocate.jsx'
 import './Board.css'
@@ -36,6 +37,7 @@ function personFlag(p) {
 }
 function hoursTag(j) {
   const dow = parseDay(j.date).getDay()
+  if (holidayOn(j.date, j.start)) return 'Public holiday'
   if (dow === 0) return 'Sunday'
   if (dow === 6) return 'Saturday'
   return loadingFor(j.date, j.start).pct ? 'After hours' : null
@@ -220,11 +222,12 @@ export default function Board() {
               <div className="board-corner">{view === 'assets' ? 'Fleet' : 'Crew'}</div>
               {days.map((d) => {
                 const n = inWeek.filter((j) => j.date === d).length
-                const dow = parseDay(d).getDay()
+                const dow = parseDay(d).getDay(), hol = holidayOn(d)
                 return (
                   <div key={d} className={`board-dh${d === TODAY ? ' today' : ''}${dow === 0 || dow === 6 ? ' wkend' : ''}`}>
                     <span>{fmtDay(d, { weekday: 'short' })}</span><b className="num">{parseDay(d).getDate()}</b>
-                    {d === TODAY ? <em>Today</em> : n ? <em>{n} job{n === 1 ? '' : 's'}</em> : <em>&nbsp;</em>}
+                    {d === TODAY ? <em>Today</em> : n ? <em>{n} job{n === 1 ? '' : 's'}</em> : hol ? null : <em>&nbsp;</em>}
+                    {hol && <em className="board-hol" title={hol.from ? `${hol.name}, public holiday from 7pm` : `${hol.name}, public holiday`}>{hol.name}{hol.from ? ', from 7pm' : ''}</em>}
                   </div>
                 )
               })}
@@ -250,7 +253,7 @@ export default function Board() {
         </div>
         <div className="board-legend small muted">
           {LEGEND.map(([k, l]) => <span key={k}><i className={`st-${k}`} />{l}</span>)}
-          <span><Moon size={12} />After hours, Saturday or Sunday (loading applies)</span>
+          <span><Moon size={12} />After hours, weekend or public holiday (loading applies)</span>
           <span><span className="board-flag red" style={{ margin: 0 }}><AlertTriangle size={11} />Flag</span>Workshop, inspection or rego issue</span>
         </div>
       </div>

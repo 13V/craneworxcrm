@@ -3,6 +3,7 @@ import { CheckCircle2, Send } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { TODAY } from '../data.js'
 import { awardSplit, docketHours, fmtDay, money, time12, toMin } from '../logic.js'
+import { holidayOn } from '../holidays.js'
 import { PageHead, Card, Badge, Avatar, Modal, Seg, Alert, Stat } from '../ui.jsx'
 import { weekOf } from './Fleet.jsx'
 import './Timesheets.css'
@@ -47,6 +48,7 @@ export default function Timesheets() {
   const [offset, setOffset] = useState(0)
   const [exporting, setExporting] = useState(false)
   const week = useMemo(() => weekOf(offset), [offset])
+  const hols = week.filter((d) => holidayOn(d)).map((d) => { const h = holidayOn(d); return `${fmtDay(d)} (${h.name}${h.from ? ', from 7pm' : ''})` })
   const sheets = useMemo(() => s.crew.map((p) => buildSheet(p, s.jobs, week)), [s.crew, s.jobs, week])
   const working = sheets.filter((x) => x.days.length)
   const idle = sheets.filter((x) => !x.days.length)
@@ -140,6 +142,7 @@ export default function Timesheets() {
       </div>
 
       <div style={{ marginTop: 16 }}>
+        {hols.length > 0 && <div style={{ marginBottom: 10 }}><Alert tone="amber"><b>Public holiday this week:</b> {hols.join(', ')}. Public holiday pay isn’t worked out here, so those shifts are split as if it were a normal day of the week. Adjust them before paying.</Alert></div>}
         <Alert tone="amber">These are simplified Mobile Crane Hiring Award rules and the allowance amounts are fixed figures, not a payroll calculation. Check them against the current award before paying. Weekdays: first 7.6 hours ordinary, next 2 at time and a half, then double time. Saturday: first 2 at time and a half, then double. Sunday: double time. Hours include travel to and from the yard.</Alert>
       </div>
 

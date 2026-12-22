@@ -4,7 +4,7 @@ import logo from '../assets/logo.webp'
 import { useStore, go, sendResult } from '../store.jsx'
 import { quoteEmail } from '../emails.js'
 import { company, rateCard, day, TODAY } from '../data.js'
-import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate } from '../logic.js'
+import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, pctText } from '../logic.js'
 import { PageHead, Card, Stat, Badge, Alert, Modal, Field, Seg, Empty } from '../ui.jsx'
 import Allocate from '../Allocate.jsx'
 import './Enquiries.css'
@@ -374,7 +374,7 @@ function QuoteBuilder({ param }) {
                 <label className="check"><input type="checkbox" checked={f.pilot} onChange={set('pilot')} />Pilot vehicle ({money(rateCard.pilotVehicle)}/hr)</label>
               </div>
               <Field label="Permits (at cost, $)"><input className="input" type="number" min="0" step="10" inputMode="decimal" value={f.permitsCost} onChange={set('permitsCost')} /></Field>
-              <div className="small muted">Prices come from your <a href="#settings">rate card</a>: {rateCard.minHours} hour minimum, after hours and Saturday +25%, Sunday +50%.</div>
+              <div className="small muted">Prices come from your <a href="#settings">rate card</a>: {rateCard.minHours} hour minimum, after hours and Saturday +{pctText(rateCard.afterHours)}, Sunday and public holidays +{pctText(rateCard.sunday)}.</div>
             </div>
           </Card>
 
@@ -466,7 +466,7 @@ function QuoteDoc({ id, custName, contact, phone, f, asset, price, valid, terms 
           ))}
         </tbody>
       </table>
-      {price.loading?.pct > 0 && <div className="enq-doc-note">Rates include the {price.loading.label.replace('After', 'after')} loading for the start time.</div>}
+      {price.loading?.pct > 0 && <div className="enq-doc-note">Rates include the {price.loading.label.replace('After', 'after').replace('Public', 'public')} loading for the start time.</div>}
       <div className="enq-doc-totals num">
         <div><span>Subtotal</span><span>{money(price.subtotal, true)}</span></div>
         <div><span>GST 10%</span><span>{money(price.gst, true)}</span></div>
