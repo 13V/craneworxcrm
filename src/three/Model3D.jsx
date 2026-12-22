@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { buildModel, modelKey } from './models.js'
+import { loadModel, modelKey, studio } from './models.js'
 
 // One WebGL renderer draws every model and the picture is copied onto each card's own canvas,
 // so a page of machines never runs into the browser's limit on 3D canvases.
@@ -10,14 +9,11 @@ function stage() {
   if (shared) return shared
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
   const scene = new THREE.Scene()
-  // A studio room for the paint, chrome and glass to reflect.
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.75; pmrem.dispose()
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a94a0, 0.55))
-  const sun = new THREE.DirectionalLight(0xfff4e6, 2.6); sun.position.set(7, 14, 9); sun.castShadow = true
+  scene.environment = studio(renderer); scene.environmentIntensity = 0.8
+  const sun = new THREE.DirectionalLight(0xfff6ea, 2.0); sun.position.set(7, 14, 9); sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 50 }); scene.add(sun)
   const fill = new THREE.DirectionalLight(0xdfe9f5, 0.5); fill.position.set(-8, 4, -6); scene.add(fill)
@@ -33,16 +29,47 @@ function stage() {
   shared = { renderer, scene, camera, shadow, cache: new Map() }
   return shared
 }
-function modelFor(asset) {
+// Resolves once the machine is downloaded and ready to draw.
+async function fetchModel(asset) {
   const st = stage(), key = modelKey(asset)
   if (!st.cache.has(key)) {
-    const model = buildModel(asset), boxed = new THREE.Box3().setFromObject(model)
+    const model = await loadModel(asset), boxed = new THREE.Box3().setFromObject(model)
     const centre = boxed.getCenter(new THREE.Vector3()), size = boxed.getSize(new THREE.Vector3())
     model.position.set(-centre.x, 0, -centre.z)
     const holder = new THREE.Group(); holder.add(model)
-    st.cache.set(key, { holder, size, radius: Math.max(size.x, size.z) / 2, height: size.y })
+    st.cache.set(key, { holder, size, points: outline(holder), fits: new Map() })
   }
-  return st.cache.get(key)
+}
+
+// A few hundred points that mark out the shape, for framing it.
+function outline(holder) {
+  const out = [], v = new THREE.Vector3()
+  holder.updateMatrixWorld(true)
+  holder.traverse((o) => {
+    const p = o.geometry?.attributes.position
+    for (let i = 0; p && i < p.count; i += Math.max(1, Math.floor(p.count / 60))) out.push(o.localToWorld(v.fromBufferAttribute(p, i)).clone())
+  })
+  return out
+}
+// The closest the camera can be with the whole machine in the picture, whichever way it's turned.
+function fit(m, vFov, hFov, tilt) {
+  const key = hFov.toFixed(3)
+  if (m.fits.has(key)) return m.fits.get(key)
+  const tv = Math.tan(vFov / 2) * 0.95, th = Math.tan(hFov / 2) * 0.96, c = Math.cos(tilt), s = Math.sin(tilt)
+  let best = { dist: Infinity, y: 0 }
+  for (let k = 0.2; k < 0.7; k += 0.05) {
+    const y = m.size.y * k
+    let dist = 0
+    for (const p of m.points) {
+      const r = Math.hypot(p.x, p.z), a = Math.atan2(p.z, p.x)
+      for (let t = 0; t < 16; t++) {
+        const x = Math.cos(a + t * 0.3927) * r, z = Math.sin(a + t * 0.3927) * r, h = p.y - y
+        dist = Math.max(dist, z * c + h * s + Math.max(Math.abs(x) / th, Math.abs(h * c - z * s) / tv))
+      }
+    }
+    if (dist < best.dist) best = { dist, y }
+  }
+  m.fits.set(key, best); return best
 }
 
 export function webglOk() {
@@ -50,7 +77,8 @@ export function webglOk() {
 }
 
 function draw(canvas, asset, yaw, tilt) {
-  const st = stage(), m = modelFor(asset)
+  const st = stage(), m = st.cache.get(modelKey(asset))
+  if (!m) return
   const w = canvas.clientWidth, h = canvas.clientHeight
   if (!w || !h) return
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -61,9 +89,8 @@ function draw(canvas, asset, yaw, tilt) {
   // Frame the whole machine whatever shape the canvas is.
   const cam = st.camera; cam.aspect = w / h
   const vFov = (cam.fov * Math.PI) / 180, hFov = 2 * Math.atan(Math.tan(vFov / 2) * cam.aspect)
-  // Wide enough for the length when it's side-on, tall enough for the boom, plus room for depth.
-  const dist = Math.max(m.radius / Math.tan(hFov / 2), (m.height * 0.56) / Math.tan(vFov / 2)) * 1.0 + m.radius * 0.4
-  cam.position.set(0, m.height / 2 + dist * Math.sin(tilt), dist * Math.cos(tilt)); cam.lookAt(0, m.height * 0.46, 0); cam.updateProjectionMatrix()
+  const { dist, y } = fit(m, vFov, hFov, tilt)
+  cam.position.set(0, y + dist * Math.sin(tilt), dist * Math.cos(tilt)); cam.lookAt(0, y, 0); cam.updateProjectionMatrix()
   st.renderer.render(st.scene, cam)
   st.scene.remove(m.holder)
   const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(st.renderer.domElement, 0, 0)
@@ -72,9 +99,10 @@ function draw(canvas, asset, yaw, tilt) {
 const REST = -0.62 // three-quarter view, nose towards the viewer's right
 
 // spin: 'hover' turns while the pointer is over it, 'drag' can be turned by hand and drifts slowly.
-export default function Model3D({ asset, spin = 'hover', className = '', label }) {
+export default function Model3D({ asset, spin = 'hover', className = '', label, fallback = null }) {
   const ref = useRef(null)
   const key = modelKey(asset)
+  const [ready, setReady] = useState(() => !!shared?.cache.has(key)), [failed, setFailed] = useState(false)
   useEffect(() => {
     const canvas = ref.current
     if (!canvas) return
@@ -101,12 +129,13 @@ export default function Model3D({ asset, spin = 'hover', className = '', label }
     canvas.addEventListener('pointerenter', enter); canvas.addEventListener('pointerleave', leave)
     canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up)
     const ro = new ResizeObserver(() => paint()); ro.observe(canvas)
-    paint(); if (idle && !still) kick()
+    fetchModel(asset).then(() => { if (!alive) return; setReady(true); paint(); if (idle && !still) kick() }).catch(() => { if (alive) setFailed(true) })
     return () => {
       alive = false; cancelAnimationFrame(raf); ro.disconnect()
       canvas.removeEventListener('pointerenter', enter); canvas.removeEventListener('pointerleave', leave)
       canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up)
     }
   }, [key, spin]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <canvas ref={ref} className={`m3d ${spin === 'drag' ? 'm3d-drag' : ''} ${className}`} role="img" aria-label={label || `3D model of ${asset.name}`} />
+  if (failed) return fallback
+  return <canvas ref={ref} className={`m3d ${spin === 'drag' ? 'm3d-drag' : ''} ${ready ? 'on' : ''} ${className}`} role="img" aria-label={label || `3D model of ${asset.name}`} />
 }

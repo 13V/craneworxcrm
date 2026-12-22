@@ -30,7 +30,7 @@
 .m3d { display: block; width: 100%; height: 100%; touch-action: pan-y }
 .m3d-drag { cursor: grab; touch-action: none }
 .m3d-drag:active { cursor: grabbing }
-.fleet-card-top { position: relative; height: 150px; padding: 4px; background: linear-gradient(180deg, var(--panel-2), color-mix(in srgb, var(--panel-2) 70%, var(--line))) }
+.fleet-card-top { position: relative; height: 188px; padding: 38px 4px 4px; background: linear-gradient(180deg, var(--panel-2), color-mix(in srgb, var(--panel-2) 70%, var(--line))) }
 .fleet-card-top > .badge { position: absolute; top: 10px; right: 10px }
 .fleet-card-top > .fleet-sil { margin: auto }
 .fleet-hero-3d { position: relative; height: 280px; padding: 0; overflow: hidden }

@@ -6,8 +6,7 @@ import { Navigation, Maximize2, MapPin, Radio } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { supa } from '../supa.js'
 import { PageHead, Badge } from '../ui.jsx'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { buildModel } from '../three/models.js'
+import { loadModel, studio } from '../three/models.js'
 import './LiveMap.css'
 
 // Free street map with building heights (OpenStreetMap data served by OpenFreeMap, no key needed).
@@ -52,7 +51,7 @@ export function MapView({ trucks, followId, onFollow }) {
     new maplibregl.Marker({ element: yard, anchor: 'bottom' }).setLngLat(YARD).addTo(map)
 
     const scene = new THREE.Scene(), camera = new THREE.Camera()
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x77808a, 1.7))
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x77808a, 0.5))
     const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(5, 12, 7); scene.add(sun)
     let renderer
     // Where a truck is right now, between its last two reports.
@@ -65,7 +64,7 @@ export function MapView({ trucks, followId, onFollow }) {
       id: 'trucks-3d', type: 'custom', renderingMode: '3d',
       onAdd(m, gl) { renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false
         // Reflections for the paint and chrome. The map shares this drawing context, so hand it back clean.
-        try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.7; pm.dispose() } catch { /* plain lighting */ }
+        try { scene.environment = studio(renderer); scene.environmentIntensity = 0.8 } catch { /* plain lighting */ }
         renderer.resetState()
       },
       render(gl, args) {
@@ -132,7 +131,8 @@ export function MapView({ trucks, followId, onFollow }) {
       const heading = Number.isFinite(t.heading) ? t.heading : it?.to.heading ?? 0
       const to = { lng: t.lng, lat: t.lat, heading }
       if (!it) {
-        const group = buildModel(t.asset, 'travel'); group.add(shadowDisc()); R.scene.add(group); group.visible = false
+        const group = new THREE.Group(); group.add(shadowDisc()); R.scene.add(group); group.visible = false
+        loadModel(t.asset, 'travel').then((m) => { group.add(m); R.map?.triggerRepaint() }).catch(() => { /* the name tag and dot still show where it is */ })
         const el = document.createElement('button'); el.type = 'button'; el.className = 'lm-tag'
         el.addEventListener('click', () => onFollowRef.current?.(t.id))
         const marker = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -46] }).setLngLat([t.lng, t.lat]).addTo(R.map)
@@ -146,8 +146,8 @@ export function MapView({ trucks, followId, onFollow }) {
         it.from = { lng: here.lng, lat: here.lat, heading: here.heading }; it.to = to; it.t0 = now
         it.dur = Math.max(800, Math.min(9000, t.at - it.at)); it.at = t.at
       }
-      it.el.className = `lm-tag${t.live ? '' : ' stale'}${followId === t.id ? ' on' : ''}`
-      it.dot.className = `lm-pulse${t.live ? '' : ' off'}`
+      it.el.className = `maplibregl-marker lm-tag${t.live ? '' : ' stale'}${followId === t.id ? ' on' : ''}`
+      it.dot.className = `maplibregl-marker lm-pulse${t.live ? '' : ' off'}`
       it.el.innerHTML = ''
       const b = document.createElement('b'); b.textContent = t.name
       const sm = document.createElement('small'); sm.textContent = t.sub

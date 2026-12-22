@@ -43,7 +43,7 @@ const Model3D = lazy(() => import('../three/Model3D.jsx'))
 export function Machine({ asset, spin = 'hover', flatSize = 120 }) {
   const flat = <Silhouette asset={asset} size={flatSize} />
   if (typeof WebGLRenderingContext === 'undefined') return flat
-  return <Suspense fallback={flat}><Model3D asset={asset} spin={spin} /></Suspense>
+  return <Suspense fallback={flat}><Model3D asset={asset} spin={spin} fallback={flat} /></Suspense>
 }
 
 export function Silhouette({ asset, size = 120 }) {
