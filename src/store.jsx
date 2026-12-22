@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react'
-import { supa, api as server, xero as xeroCall, assistant } from './supa.js'
+import { supa, api as server, xero as xeroCall, assistant, quoteLinks } from './supa.js'
 import { TODAY, day, pad, applySettings } from './data.js'
 import { hasUnsaved, holdMove } from './unsaved.js'
 
@@ -12,7 +12,7 @@ const actRow = (r) => ({ id: r.id, at: stamp(new Date(r.at)), text: r.text, by: 
 const clean = (patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined ? null : v]))
 
 const empty = { jobs: [], quotes: [], enquiries: [], invoices: [], assets: [], crew: [], customers: [], activity: [],
-  settings: {}, seq: { job: 0, quote: 0, invoice: 0 }, links: null, xero: null, ai: null }
+  settings: {}, seq: { job: 0, quote: 0, invoice: 0 }, links: null, xero: null, ai: null, cards: null }
 
 const Ctx = createContext(null)
 
@@ -38,8 +38,8 @@ export function StoreProvider({ me, onSignOut, children }) {
 
   const loadLinks = useCallback(async () => {
     if (!office) return
-    const [links, xs, ai] = await Promise.all([server('status'), xeroCall('status'), assistant('status')])
-    setState((s) => ({ ...s, links: links.ok ? links : s.links, xero: xs.ok ? xs : s.xero, ai: ai.ok ? ai.connected : s.ai }))
+    const [links, xs, ai, cards] = await Promise.all([server('status'), xeroCall('status'), assistant('status'), quoteLinks('status')])
+    setState((s) => ({ ...s, links: links.ok ? links : s.links, xero: xs.ok ? xs : s.xero, ai: ai.ok ? ai.connected : s.ai, cards: cards.ok ? { on: !!cards.cards, test: !!cards.test } : s.cards }))
   }, [office])
 
   const loadAll = useCallback(async () => {
@@ -119,12 +119,17 @@ export function StoreProvider({ me, onSignOut, children }) {
       addJob: (job, msg) => create('jobs', job, msg || ((id) => `Job ${id} booked`)),
       updateQuote: (id, change, msg) => patch('quotes', id, change, msg),
       // Marks a quote as sent and makes the customer's link. Resolves to the link, or null if it failed.
-      async sendQuoteLink(id, sent, view, job, expires, msg) {
-        const { data: linkUrl, error } = await supa.rpc('send_quote_link', { rec_id: id, sent: clean(sent), view: clean(view), job: clean(job), expires, site: location.origin })
+      async sendQuoteLink(id, { sent, view, job, expires, deposit, email }, msg) {
+        const { data: linkUrl, error } = await supa.rpc('send_quote_link', { rec_id: id, sent: clean(sent), view: clean(view), job: clean(job), expires, site: location.origin, deposit_cents: Math.round(deposit * 100), email: email || '' })
         if (error) { console.error(error); notify('The quote is saved but wasn’t sent: its link couldn’t be made. Try again.', 'err'); loadAll(); return null }
-        local('quotes', id, { ...clean(sent), status: 'sent', sentSnap: clean(sent), linkUrl, linkExpires: expires, linkViewedAt: null, lostReason: null })
+        local('quotes', id, { ...clean(sent), status: 'sent', sentSnap: clean(sent), linkUrl, linkExpires: expires, linkViewedAt: null, lostReason: null, deposit, signedAt: null, signedBy: null, depositHold: null })
         log(msg)
         return linkUrl
+      },
+      async signedCopy(id) {
+        const { data, error } = await supa.rpc('quote_signed_copy', { rec_id: id })
+        if (error) console.error(error)
+        return data
       },
       addQuote: (q) => create('quotes', q, (id) => `Quote ${id} drafted`),
       updateEnquiry: (id, change) => patch('enquiries', id, change),

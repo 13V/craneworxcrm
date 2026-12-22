@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Phone, Globe, FileText, Send, CheckCircle2, XCircle, Save, ArrowRight, Settings as Cog, Plus, Clock, Eye, Link2, Copy } from 'lucide-react'
+import { Phone, Globe, FileText, Send, CheckCircle2, XCircle, Save, ArrowRight, Settings as Cog, Plus, Clock, Eye, Link2, Copy, FileSignature } from 'lucide-react'
 import { useStore, go, sendResult } from '../store.jsx'
 import { quoteEmail } from '../emails.js'
-import { company, rateCard, day, TODAY } from '../data.js'
-import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, pctText, newCustomerDoc, suburbOf } from '../logic.js'
+import { company, rateCard, deposits, day, TODAY } from '../data.js'
+import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, pctText, newCustomerDoc, suburbOf, depositHeld, hasAccount, stripeUrl } from '../logic.js'
 import { useUnsaved } from '../unsaved.js'
 import { PageHead, Card, Stat, Badge, Alert, Modal, Field, Seg, Empty } from '../ui.jsx'
 import Allocate from '../Allocate.jsx'
@@ -28,10 +28,10 @@ const changedSinceSent = (q) => q.status === 'sent' && !!q.sentSnap && Object.en
 })
 const stampText = (at) => (at ? `${dayLabel(at)} ${time12(at.slice(11))}` : '')
 // The booking a quote turns into, whether the office or the customer accepts it.
-const jobFrom = (id, d) => ({
+const jobFrom = (id, d, deposit) => ({
   customerId: d.customerId, contact: d.contact, title: d.title, address: d.address, suburb: suburbOf(d.address),
   date: d.date, start: d.start, estHours: Math.max(1, d.estHours), travel: d.travel, assetId: d.assetId, operatorId: null, dogmanId: null,
-  status: 'booked', po: '', load: d.load, liftPlan: 'Level 1', swms: false, permits: [], quoteId: id, siteNotes: d.notes,
+  status: 'booked', po: '', load: d.load, liftPlan: 'Level 1', swms: false, permits: [], quoteId: id, siteNotes: d.notes, ...(deposit ? { deposit } : {}),
 })
 
 const ageLabel = (d) => { const n = -daysUntil(d); return n <= 0 ? 'Created today' : n === 1 ? 'Created yesterday' : `Created ${n} days ago` }
@@ -152,7 +152,7 @@ function QuotePipeline() {
                     <div className="spread"><span className="small muted num">{q.id}</span><b className="num">{money(q.price.total)}</b></div>
                     <div className="enq-qtitle">{q.title}</div>
                     <div className="small">{s.customer[q.customerId]?.name || 'New customer'}</div>
-                    <div className="spread small muted"><span>Lift {dayLabel(q.date)}</span><span className="row nowrap">{st === 'sent' && q.linkViewedAt ? <><Eye size={12} />Opened {stampText(q.linkViewedAt)}</> : <><Clock size={12} />{ageLabel(q.created)}</>}</span></div>
+                    <div className="spread small muted"><span>Lift {dayLabel(q.date)}</span><span className="row nowrap">{st === 'sent' && q.signedAt ? <><FileSignature size={12} />Signed, awaiting deposit</> : st === 'sent' && q.linkViewedAt ? <><Eye size={12} />Opened {stampText(q.linkViewedAt)}</> : <><Clock size={12} />{ageLabel(q.created)}</>}</span></div>
                   </a>
                 ))}
               </div>
@@ -211,7 +211,8 @@ function QuoteBuilder({ param }) {
   const [f, setF] = useState(init.f)
   const [quoteId, setQuoteId] = useState(init.quote?.id || null)
   const [sendOpen, setSendOpen] = useState(false)
-  const [sendTo, setSendTo] = useState({ sms: false, phone: '', email: false, address: '' })
+  const [sendTo, setSendTo] = useState({ sms: false, phone: '', email: false, address: '', deposit: false })
+  const [copyOpen, setCopyOpen] = useState(null)
   const [busy, setBusy] = useState(false)
   const [allocJob, setAllocJob] = useState(null)
   const [leaving, setLeaving] = useState(null)
@@ -277,7 +278,11 @@ function QuoteBuilder({ param }) {
   const saveAndLeave = guard(async () => { const r = await persist({}, null); if (!r) return; s.notify(`${r.id} saved`); leaving.leave() })
   const stay = () => { leaving.stay(); setLeaving(null) }
   const lose = guard(async () => { const r = await persist({ status: 'lost' }, `Quote ${quoteId || 'this quote'} marked lost`); if (r) s.notify(`${r.id} marked as lost`) })
-  const openSend = () => { setSendTo({ sms: !!contactPhone && !!s.links?.sms, phone: contactPhone || '', email: !!contactEmail && !!s.links?.email, address: contactEmail || '' }); setSendOpen(true) }
+  const held = depositHeld(quote?.depositPaid)
+  const canDeposit = !!s.cards?.on && deposits.pct > 0 && !quote?.depositPaid
+  const depositAmount = Math.round(price.total * deposits.pct) / 100
+  const showCopy = guard(async () => { const c = await s.signedCopy(quoteId); if (c) setCopyOpen(c); else s.notify('Couldn’t load the signed copy. Try again', 'err') })
+  const openSend = () => { setSendTo({ sms: !!contactPhone && !!s.links?.sms, phone: contactPhone || '', email: !!contactEmail && !!s.links?.email, address: contactEmail || '', deposit: canDeposit && !hasAccount(cust) }); setSendOpen(true) }
   // Saves the quote, makes the customer's link with the price frozen at what they're shown, then texts and emails it.
   const send = guard(async () => {
     const r = await persist({}, null)
@@ -289,13 +294,15 @@ function QuoteBuilder({ param }) {
       f: { title: data.title, address: f.address, date: f.date, start: f.start, loadDesc: f.loadDesc, weight: f.weight, radius: f.radius, notes: f.notes },
       company: { name: company.name, yard: company.yard, phone: company.phone, email: company.email, serviceArea: company.serviceArea },
       rate: { minHours: rateCard.minHours, quoteValidDays: rateCard.quoteValidDays, cancellation: rateCard.cancellation },
+      ...(sendTo.deposit ? { deposit: { amount: depositAmount, pct: deposits.pct, terms: deposits.terms } } : {}),
     }
-    const linkUrl = await s.sendQuoteLink(id, { ...data, customerId, sentOn: TODAY, sentTotal: price.total }, view, jobFrom(id, data), day(rateCard.quoteValidDays), `Quote ${id} sent to ${custName}`)
+    const linkUrl = await s.sendQuoteLink(id, { sent: { ...data, customerId, sentOn: TODAY, sentTotal: price.total }, view, job: jobFrom(id, data, quote?.depositPaid),
+      expires: day(rateCard.quoteValidDays), deposit: sendTo.deposit ? depositAmount : 0, email: sendTo.address || contactEmail }, `Quote ${id} sent to ${custName}`)
     if (!linkUrl) return
     const out = []
-    if (sendTo.sms) out.push(sendResult(await s.sendSms(sendTo.phone, smsFor(id, linkUrl), id), 'Text', who))
+    if (sendTo.sms) out.push(sendResult(await s.sendSms(sendTo.phone, smsFor(id, linkUrl, sendTo.deposit), id), 'Text', who))
     if (sendTo.email) {
-      const m = quoteEmail({ id, contact: who, f, price, valid, terms: cust?.terms, from: s.me.name, link: linkUrl })
+      const m = quoteEmail({ id, contact: who, f, price, valid, terms: cust?.terms, from: s.me.name, link: linkUrl, deposit: view.deposit })
       out.push(sendResult(await s.sendEmail(sendTo.address, m.subject, m, id), 'Email', who))
     }
     s.notify(out.length ? out.join('. ') : `${id} marked as sent. Copy the link to share it`, out.some((x) => /not sent/.test(x)) ? 'err' : 'ok')
@@ -309,16 +316,16 @@ function QuoteBuilder({ param }) {
     const r = await persist({ status: 'accepted' })
     if (!r) return
     const { id, data } = r
-    const job = jobFrom(id, data)
+    const job = jobFrom(id, data, quote?.depositPaid)
     const jobId = await s.addJob(job, (n) => `${id} accepted, booked as ${n}`)
     if (!jobId) return
-    s.updateQuote(id, { jobId })
+    s.updateQuote(id, { jobId, depositHold: null })
     s.notify(`${id} accepted. ${jobId} created, now allocate a crane and crew`)
     setAllocJob({ ...job, id: jobId })
   })
 
-  const smsFor = (id, link) => `Hi ${(f.contact || custName).split(' ')[0]}, your Craneworx quote ${id} for "${f.title || 'your lift'}" on ${fmtLong(f.date)} at ${time12(f.start)} is ${money(price.total, true)} inc GST, valid until ${valid}. See it and accept it here: ${link} Questions? Call ${company.phone}. Craneworx`
-  const msgText = smsFor(displayId, `${location.host}/q#…`)
+  const smsFor = (id, link, dep) => `Hi ${(f.contact || custName).split(' ')[0]}, your Craneworx quote ${id} for "${f.title || 'your lift'}" on ${fmtLong(f.date)} at ${time12(f.start)} is ${money(price.total, true)} inc GST, valid until ${valid}. See it and ${dep ? 'sign it and pay the deposit' : 'sign it'} here: ${link} Questions? Call ${company.phone}. Craneworx`
+  const msgText = smsFor(displayId, `${location.host}/q#…`, sendTo.deposit)
   const isAccepted = status === 'accepted' || !!quote?.jobId
   const paused = !!quote && changedSinceSent(quote)
 
@@ -342,16 +349,21 @@ function QuoteBuilder({ param }) {
           {quote?.linkUrl && status !== 'draft' && (
             <Card title="Customer’s link" action={status === 'sent' && !paused && <span className="row nowrap" style={{ gap: 6 }}>
               <button className="btn sm" onClick={() => copy(quote.linkUrl, 'Link copied')}><Link2 size={14} />Copy link</button>
-              <button className="btn sm" onClick={() => copy(smsFor(quoteId, quote.linkUrl), 'Message copied, paste it into a text')}><Copy size={14} />Copy message</button></span>}>
+              <button className="btn sm" onClick={() => copy(smsFor(quoteId, quote.linkUrl, quote.deposit > 0), 'Message copied, paste it into a text')}><Copy size={14} />Copy message</button></span>}>
               <div className="card-body stack">
-                {quote.acceptedVia === 'link' ? <Alert tone="green"><b>Accepted online</b> by {quote.acceptedBy}, {stampText(quote.acceptedAt)}. Booked as <a href={`#job-${quote.jobId}`}>{quote.jobId}</a>. Check the crane is free and allocate a crew.</Alert>
+                {quote.depositHold && <Alert tone="red"><b>Deposit paid, but no job booked.</b> The quote had changed or closed before the payment arrived. Call the customer, then mark it accepted, send a new version or refund it.</Alert>}
+                {quote.acceptedVia === 'link' ? <Alert tone="green"><b>Signed and accepted</b> by {quote.acceptedBy}, {stampText(quote.acceptedAt)}. Booked as <a href={`#job-${quote.jobId}`}>{quote.jobId}</a>. Check the crane is free and allocate a crew.</Alert>
                   : status === 'accepted' ? <div className="small muted">Accepted. The customer’s link now says the job is booked.</div>
                   : status === 'lost' ? <Alert tone="red">{quote.lostVia === 'link' ? <><b>Declined online.</b> {quote.lostReason || 'No reason given.'}</> : 'Marked lost. The customer’s link no longer works.'} You can send the quote again if things change.</Alert>
                   : paused ? <Alert tone="amber"><b>The link is on hold.</b> This quote has changed since it was sent, so the customer can’t accept the old version. Send it again to give them a new link.</Alert>
                   : <>
                     <a className="enq-link" href={quote.linkUrl} onClick={(e) => { e.preventDefault(); copy(quote.linkUrl, 'Link copied') }}>{quote.linkUrl.replace(/^https?:\/\//, '')}</a>
-                    <div className="small muted">{quote.linkViewedAt ? `Opened ${stampText(quote.linkViewedAt)}, no answer yet.` : 'Not opened yet.'} The customer can accept until {fmtDay(quote.linkExpires < quote.date ? quote.linkExpires : quote.date)}.</div>
+                    <div className="small muted">{quote.signedAt ? <><b>Signed by {quote.signedBy}</b>, {stampText(quote.signedAt)}. The {money(quote.deposit, true)} deposit isn’t paid yet, so the job isn’t booked.</> : quote.linkViewedAt ? `Opened ${stampText(quote.linkViewedAt)}, no answer yet.` : 'Not opened yet.'}{quote.deposit > 0 && !quote.signedAt ? ` Asks for a ${money(quote.deposit, true)} deposit.` : ''} The customer can use the link until {fmtDay(quote.linkExpires < quote.date ? quote.linkExpires : quote.date)}.</div>
                   </>}
+                {(quote.signedAt || quote.depositPaid) && <div className="row">
+                  {quote.signedAt && <button className="btn sm" disabled={busy} onClick={showCopy}><FileSignature size={14} />Signed copy</button>}
+                  {quote.depositPaid && <a className="btn sm" href={stripeUrl(quote.depositPaid)} target="_blank" rel="noreferrer">{money(held, true)} deposit{quote.depositPaid.refunded ? ' after refund' : ' paid'}{quote.depositPaid.test ? ' (test)' : ''}</a>}
+                </div>}
               </div>
             </Card>
           )}
@@ -444,7 +456,7 @@ function QuoteBuilder({ param }) {
 
         <div className="enq-preview-wrap">
           <div className="small muted enq-preview-label">Live preview, what the customer sees</div>
-          <QuoteDoc id={displayId} custName={custName} contact={f.contact} phone={contactPhone} f={f} craneName={asset?.name} price={price} valid={valid} terms={cust?.terms} />
+          <QuoteDoc id={displayId} custName={custName} contact={f.contact} phone={contactPhone} f={f} craneName={asset?.name} price={price} valid={valid} terms={cust?.terms} deposit={sendOpen && sendTo.deposit ? { amount: depositAmount, pct: deposits.pct, terms: deposits.terms } : quote?.deposit > 0 && !paused ? { amount: quote.deposit, pct: deposits.pct, terms: deposits.terms } : null} />
         </div>
       </div>
 
@@ -468,8 +480,18 @@ function QuoteBuilder({ param }) {
           <label className="check"><input type="checkbox" checked={sendTo.email} onChange={(e) => setSendTo((x) => ({ ...x, email: e.target.checked }))} />Email the full quote{!s.links?.email && ' (email not connected)'}</label>
           {sendTo.email && <>
             <Field label="Email address"><input className="input" type="email" value={sendTo.address} onChange={(e) => setSendTo((x) => ({ ...x, address: e.target.value }))} /></Field>
-            <div className="small muted">Subject “Craneworx quote {displayId}: {f.title}”. The email has every line of the quote and a button to accept it, and replies come to {company.email}.</div>
+            <div className="small muted">Subject “Craneworx quote {displayId}: {f.title}”. The email has every line of the quote and a button to sign it, and replies come to {company.email}.</div>
           </>}
+          {quote?.depositPaid ? <div className="small muted">A {money(held, true)} deposit is already paid. It carries over to the job.</div> : <>
+            <label className="check"><input type="checkbox" checked={sendTo.deposit} disabled={!canDeposit} onChange={(e) => setSendTo((x) => ({ ...x, deposit: e.target.checked }))} />Ask for a {deposits.pct}% deposit, {money(depositAmount, true)}{!s.cards?.on && ' (card payments not connected)'}</label>
+            {canDeposit && <div className="small muted">{sendTo.deposit ? 'The job is booked once they’ve signed and paid.' : 'The job is booked as soon as they sign.'}{hasAccount(cust) && !sendTo.deposit ? ' This customer has an account, so no deposit is asked for.' : ''}</div>}
+          </>}
+        </Modal>
+      )}
+      {copyOpen && (
+        <Modal wide title={`Signed copy of ${quoteId}`} onClose={() => setCopyOpen(null)} foot={<><button className="btn" onClick={() => window.print()}>Print</button><button className="btn primary" onClick={() => setCopyOpen(null)}>Done</button></>}>
+          <QuoteDoc {...copyOpen.view} signed={copyOpen.signed} />
+          {copyOpen.signed.from?.ip && <div className="small muted">Signed on the customer’s link from {copyOpen.signed.from.ip}. {copyOpen.signed.from.device}</div>}
         </Modal>
       )}
       {allocJob && <Allocate job={allocJob} title="Allocate crane and crew" onClose={() => { setAllocJob(null); go('job', allocJob.id) }} />}

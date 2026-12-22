@@ -38,3 +38,5 @@ export async function ask(messages, onText, signal) {
 }
 // Automations: preview what would send, or run them now.
 export const automations = (action) => post('automations', { action })
+// Quote links: whether card deposits are set up.
+export const quoteLinks = (action) => post('quote', { action })

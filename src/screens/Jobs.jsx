@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Plus, Search, Truck, MessageSquare, Smartphone, XCircle, Phone, MapPin, FileCheck2, RotateCcw, ArrowRight } from 'lucide-react'
 import { useStore, go, sendResult } from '../store.jsx'
 import { company, ticketTypes, TODAY } from '../data.js'
-import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, priceDocket, docketHours, checkAllocation, ticketOf, statusMeta } from '../logic.js'
+import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, priceDocket, docketHours, checkAllocation, ticketOf, statusMeta, depositHeld, stripeUrl } from '../logic.js'
 import { PageHead, Card, Badge, StatusBadge, ExpiryBadge, Alert, Modal, Field, Empty, Avatar, Views, SortTh, sortRows, Pager, Photos } from '../ui.jsx'
 import Allocate from '../Allocate.jsx'
 import NewJob from '../NewJob.jsx'
@@ -373,6 +373,7 @@ function JobDetail({ id }) {
       </PageHead>
 
       {cancelled && <div className="rec-alert"><Alert tone="red">Cancelled{job.cancelReason ? `: ${job.cancelReason}` : ''}.</Alert></div>}
+      {job.deposit && <div className="rec-alert"><Alert tone={cancelled && depositHeld(job.deposit) ? 'amber' : 'green'}>{depositHeld(job.deposit) ? <><b>{money(depositHeld(job.deposit), true)} deposit held.</b> {cancelled ? 'This job is cancelled. Refund it in Stripe if your terms say so.' : 'It comes off the invoice automatically.'}</> : 'The deposit was refunded.'} <a href={stripeUrl(job.deposit)} target="_blank" rel="noreferrer">Open in Stripe</a></Alert></div>}
       {job.notes && <div className="rec-alert"><Alert tone="blue">{job.notes}</Alert></div>}
 
       <div className="rec-tabs" role="tablist" aria-label="Job sections">
@@ -442,6 +443,7 @@ function JobDetail({ id }) {
             </select>
           </Field>
           {soon && <Alert tone="amber">This job is within 24 hours. Your terms allow the full minimum charge.</Alert>}
+          {depositHeld(job.deposit) > 0 && <Alert tone="amber">A {money(depositHeld(job.deposit), true)} deposit is held. Cancelling here doesn’t refund it. Do that in Stripe if your terms say so.</Alert>}
           {(asset || operator) && <div className="small muted">The crane and crew will be freed up on the dispatch board.</div>}
         </Modal>
       )}

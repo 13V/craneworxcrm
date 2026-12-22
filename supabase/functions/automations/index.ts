@@ -113,7 +113,7 @@ async function collect(cfg: Record<string, Doc>, wanted: string[], ignoreClock: 
       const c = cust.get(q.customerId), k = contactOf(c, q.contact);
       if (!validEmail(k?.email)) continue;
       out.push({ rule: "quote_followup", ref: q.id, stamp: "", channel: "email", to: k.email, who: `${k.name} (${c?.name})`, subject: `Following up quote ${q.id} from Craneworx`,
-        text: `Hi ${first(k.name)},\n\nJust following up on quote ${q.id}${q.title ? ` for ${q.title}` : ""}${q.sentTotal ? ` (${money(q.sentTotal)} inc GST)` : ""}, sent on ${nice(q.sentOn)}.${q.linkUrl ? `\n\nYou can read it and accept it here: ${q.linkUrl}` : ""}\n\nHappy to answer any questions or lock in a date. Reply to this email or call ${company.phone}.\n\n${sign}`,
+        text: `Hi ${first(k.name)},\n\nJust following up on quote ${q.id}${q.title ? ` for ${q.title}` : ""}${q.sentTotal ? ` (${money(q.sentTotal)} inc GST)` : ""}, sent on ${nice(q.sentOn)}.${q.linkUrl ? `\n\nYou can read it and sign it here: ${q.linkUrl}` : ""}\n\nHappy to answer any questions or lock in a date. Reply to this email or call ${company.phone}.\n\n${sign}`,
         summary: `Quote ${q.id} followed up with ${k.name} (${c?.name})`, after: () => patchDoc("quotes", q.id, { followedUp: now.date }) });
     }
   }
@@ -144,7 +144,7 @@ async function collect(cfg: Record<string, Doc>, wanted: string[], ignoreClock: 
       const c = cust.get(inv.customerId), k = accountsOf(c);
       if (!validEmail(k?.email)) continue;
       out.push({ rule: "invoice_overdue", ref: inv.id, stamp: `r${done.length + 1}`, channel: "email", to: k.email, who: `${k.name} (${c?.name})`, subject: `Overdue invoice ${inv.id} from Craneworx`,
-        text: `Hi ${first(k.name)},\n\nA friendly reminder that invoice ${inv.id}${inv.total ? ` for ${money(inv.total)} inc GST` : ""} was due on ${nice(inv.due)} and is now ${late} day${late === 1 ? "" : "s"} overdue.\n\n${company.bank ? `Pay by EFT to ${company.bank}, quoting ${inv.id}.` : `Pay by EFT, quoting ${inv.id}.`}\n\nIf it's already been paid, thanks and please ignore this email.\n\n${sign}`,
+        text: `Hi ${first(k.name)},\n\nA friendly reminder that invoice ${inv.id}${inv.total ? ` for ${money(inv.total - (Number(inv.deposit) || 0))} inc GST` : ""} was due on ${nice(inv.due)} and is now ${late} day${late === 1 ? "" : "s"} overdue.\n\n${company.bank ? `Pay by EFT to ${company.bank}, quoting ${inv.id}.` : `Pay by EFT, quoting ${inv.id}.`}\n\nIf it's already been paid, thanks and please ignore this email.\n\n${sign}`,
         summary: `Overdue reminder ${done.length + 1} for ${inv.id} emailed to ${k.name} (${c?.name})`, after: () => patchDoc("invoices", inv.id, { reminded: now.date }) });
     }
   }
@@ -178,7 +178,7 @@ async function collect(cfg: Record<string, Doc>, wanted: string[], ignoreClock: 
       today.length ? today.map((j) => `${time12(j.start)}  ${j.id} ${j.title}, ${cust.get(j.customerId)?.name || ""}, ${j.suburb || j.address || ""}. ${asset.get(j.assetId)?.name || "NO CRANE"}, ${person.get(j.operatorId)?.name || "NO OPERATOR"}`).join("\n") : "",
       open.length ? `Needs a crane or operator in the next 7 days:\n${open.map((j) => `${nice(j.date)}  ${j.id} ${j.title}`).join("\n")}` : "",
       [`New enquiries waiting: ${enquiries.filter((e) => e.status === "new").length}`, `Quotes waiting on an answer: ${quotes.filter((q) => q.status === "sent").length}`,
-        `Finished jobs not invoiced: ${jobs.filter((j) => j.status === "completed").length}`, `Overdue invoices: ${overdue.length}${overdue.length ? ` (${money(overdue.reduce((t, i) => t + (Number(i.total) || 0), 0))})` : ""}`].join("\n"),
+        `Finished jobs not invoiced: ${jobs.filter((j) => j.status === "completed").length}`, `Overdue invoices: ${overdue.length}${overdue.length ? ` (${money(overdue.reduce((t, i) => t + (Number(i.total) || 0) - (Number(i.deposit) || 0), 0))})` : ""}`].join("\n"),
     ].filter(Boolean).join("\n\n");
     out.push({ rule: "daily_summary", ref: "summary", stamp: now.date, channel: "email", to: office("daily_summary"), who: "Office", subject: `Craneworx today: ${today.length} job${today.length === 1 ? "" : "s"}`, text, summary: "Morning summary emailed to the office" });
   }

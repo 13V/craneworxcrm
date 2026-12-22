@@ -28,6 +28,11 @@
 .enq-doc-terms ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px }
 .enq-doc-foot { font-size: 11px; color: #66665c; text-align: center; border-top: 1px solid #ece9dd; padding-top: 10px }
 
+.enq-doc-sign { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; border: 1px solid #b9dcc5; background: #f3faf5; border-radius: 8px; padding: 12px 14px }
+.enq-doc-sign span { font-size: 11px; color: #4d5964; text-transform: uppercase; letter-spacing: .04em; display: block }
+.sig-mark { width: 200px; height: 74px; color: #14305c }
+.sig-typed { font: italic 30px/1.2 'Snell Roundhand', 'Segoe Script', 'Brush Script MT', cursive; color: #14305c; overflow-wrap: anywhere }
+
 @media (max-width: 900px) {
   .enq-doc { padding: 16px }
   .enq-doc-grid { grid-template-columns: minmax(0, 1fr) }

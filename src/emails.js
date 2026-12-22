@@ -1,7 +1,7 @@
 // Plain, table-based emails for quotes, invoices, reminders, statements and dockets.
 // Each builder returns { subject, html, text }.
 import { company, rateCard } from './data.js'
-import { money, fmtLong, fmtDay, time12 } from './logic.js'
+import { money, fmtLong, fmtDay, time12, amountDue } from './logic.js'
 
 const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const first = (n = '') => n.trim().split(' ')[0] || 'there'
@@ -25,7 +25,7 @@ function totals(subtotal, gst, total, label = 'Total inc GST') {
 }
 const linesText = (lines) => lines.map((l) => `  ${l.label}${l.unit ? `, ${+Number(l.qty).toFixed(2)} ${l.unit} x ${money(l.rate, true)}` : ''}: ${money(l.amount, true)}`).join('\n')
 
-export function quoteEmail({ id, contact, f, price, valid, terms, from, link }) {
+export function quoteEmail({ id, contact, f, price, valid, terms, from, link, deposit }) {
   const subject = `Craneworx quote ${id}: ${f.title}`
   const when = `${fmtLong(f.date)}, ${time12(f.start)} start`
   const termLines = [
@@ -33,6 +33,7 @@ export function quoteEmail({ id, contact, f, price, valid, terms, from, link }) 
     'Travel is charged yard to yard from Wingfield.',
     `Cancellation: ${rateCard.cancellation.toLowerCase()}.`,
     `Payment terms: ${terms && terms !== 'Pay on completion' ? `${terms} on your account` : 'payment on completion'}. Extra time on site is charged at the hourly rate.`,
+    ...(deposit ? [`Deposit: ${money(deposit.amount, true)} (${deposit.pct}%) books the date and comes off the final invoice. ${deposit.terms}`] : []),
     'The customer provides safe access and ground able to take the crane’s outrigger or wheel loads.',
   ]
   const html = wrap(
@@ -40,11 +41,11 @@ export function quoteEmail({ id, contact, f, price, valid, terms, from, link }) 
     p(`Here is your quote for <b>${esc(f.title)}</b>${f.address ? ` at ${esc(f.address)}` : ''}, ${esc(when)}.`) +
     linesTable(price.lines) + totals(price.subtotal, price.gst, price.total) +
     (f.notes ? p(`<b>Notes:</b> ${esc(f.notes)}`) : '') +
-    (link ? `<p style="margin:0 0 18px"><a href="${esc(link)}" style="display:inline-block;background:#c0560a;color:#fff;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:8px">View and accept this quote</a></p>` : '') +
-    p(`This quote (${esc(id)}) is valid until ${esc(valid)}. ${link ? 'Accept it with the button above' : 'To lock in the date'}, reply to this email or call us on ${esc(company.phone)}.`) +
+    (link ? `<p style="margin:0 0 18px"><a href="${esc(link)}" style="display:inline-block;background:#c0560a;color:#fff;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:8px">${deposit ? 'View, sign and pay the deposit' : 'View and sign this quote'}</a></p>` : '') +
+    p(`This quote (${esc(id)}) is valid until ${esc(valid)}. ${link ? 'Sign it with the button above' : 'To lock in the date'}, reply to this email or call us on ${esc(company.phone)}.`) +
     `<p style="margin:0 0 6px;font-size:13px"><b>Terms</b></p><ul style="margin:0 0 14px;padding-left:18px;font-size:13px;color:#444">${termLines.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` +
     p(`Thanks,<br>${esc(from)}<br>Craneworx`))
-  const text = `Hi ${first(contact)},\n\nHere is your quote for ${f.title}${f.address ? ` at ${f.address}` : ''}, ${when}.\n\n${linesText(price.lines)}\n\n  Subtotal: ${money(price.subtotal, true)}\n  GST: ${money(price.gst, true)}\n  Total inc GST: ${money(price.total, true)}\n\n${f.notes ? `Notes: ${f.notes}\n\n` : ''}This quote (${id}) is valid until ${valid}. ${link ? `Accept it here: ${link}\nOr` : 'To lock in the date,'} reply to this email or call us on ${company.phone}.\n\nTerms\n${termLines.map((t) => `- ${t}`).join('\n')}\n\nThanks,\n${from}\nCraneworx`
+  const text = `Hi ${first(contact)},\n\nHere is your quote for ${f.title}${f.address ? ` at ${f.address}` : ''}, ${when}.\n\n${linesText(price.lines)}\n\n  Subtotal: ${money(price.subtotal, true)}\n  GST: ${money(price.gst, true)}\n  Total inc GST: ${money(price.total, true)}\n\n${f.notes ? `Notes: ${f.notes}\n\n` : ''}This quote (${id}) is valid until ${valid}. ${link ? `${deposit ? 'Sign it and pay the deposit' : 'Sign it'} here: ${link}\nOr` : 'To lock in the date,'} reply to this email or call us on ${company.phone}.\n\nTerms\n${termLines.map((t) => `- ${t}`).join('\n')}\n\nThanks,\n${from}\nCraneworx`
   return { subject, html, text }
 }
 
@@ -58,9 +59,10 @@ export function invoiceEmail({ inv, customer, contact, from }) {
     p(`Hi ${esc(first(contact?.name))},`) +
     p(`Please find tax invoice <b>${esc(inv.id)}</b> for ${esc(customer.name)} below.`) +
     `<table style="border-collapse:collapse;margin:0 0 8px;font-size:14px"><tr><td style="padding:2px 14px 2px 0;color:#666">Issued</td><td>${esc(longDate(inv.issued))}</td></tr><tr><td style="padding:2px 14px 2px 0;color:#666">Due</td><td>${esc(longDate(inv.due))}</td></tr><tr><td style="padding:2px 14px 2px 0;color:#666">Terms</td><td>${esc(customer.terms || '')}</td></tr></table>` +
-    blocks + totals(inv.subtotal, inv.gst, inv.total, `Total due ${fmtDay(inv.due)}`) +
+    blocks + totals(inv.subtotal, inv.gst, inv.total, inv.deposit ? 'Total inc GST' : `Total due ${fmtDay(inv.due)}`) +
+    (inv.deposit ? p(`Less deposit paid by card: ${money(inv.deposit, true)}<br><b>Balance due ${esc(fmtDay(inv.due))}: ${money(amountDue(inv), true)}</b>`) : '') +
     p(esc(pay)) + p(`Thanks,<br>${esc(from)}<br>Craneworx`))
-  const text = `Hi ${first(contact?.name)},\n\nTax invoice ${inv.id} for ${customer.name}\nIssued ${longDate(inv.issued)}, due ${longDate(inv.due)}\n\n${inv.jobs.map((j) => `${j.id}, ${j.title}, ${j.address}, ${fmtDay(j.date)}${j.po ? `, PO ${j.po}` : ''}\n${linesText(j.lines)}`).join('\n\n')}\n\n  Subtotal: ${money(inv.subtotal, true)}\n  GST: ${money(inv.gst, true)}\n  Total due: ${money(inv.total, true)}\n\n${pay}\n\nThanks,\n${from}\nCraneworx`
+  const text = `Hi ${first(contact?.name)},\n\nTax invoice ${inv.id} for ${customer.name}\nIssued ${longDate(inv.issued)}, due ${longDate(inv.due)}\n\n${inv.jobs.map((j) => `${j.id}, ${j.title}, ${j.address}, ${fmtDay(j.date)}${j.po ? `, PO ${j.po}` : ''}\n${linesText(j.lines)}`).join('\n\n')}\n\n  Subtotal: ${money(inv.subtotal, true)}\n  GST: ${money(inv.gst, true)}\n  ${inv.deposit ? `Total inc GST: ${money(inv.total, true)}\n  Less deposit paid: ${money(inv.deposit, true)}\n  Balance due: ${money(amountDue(inv), true)}` : `Total due: ${money(inv.total, true)}`}\n\n${pay}\n\nThanks,\n${from}\nCraneworx`
   return { subject, html, text }
 }
 

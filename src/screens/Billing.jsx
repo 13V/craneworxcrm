@@ -4,7 +4,7 @@ import logo from '../assets/logo.webp'
 import { useStore, sendResult } from '../store.jsx'
 import { invoiceEmail, reminderEmail, statementEmail } from '../emails.js'
 import { TODAY, company, rateCard, ymd } from '../data.js'
-import { money, fmtDay, time12, parseDay, daysUntil, docketHours, priceDocket, pctText } from '../logic.js'
+import { money, fmtDay, time12, parseDay, daysUntil, docketHours, priceDocket, pctText, depositHeld, amountDue } from '../logic.js'
 import { PageHead, Card, Stat, Badge, Alert, Modal, Seg, Empty } from '../ui.jsx'
 import './Billing.css'
 
@@ -34,7 +34,9 @@ function buildInvoice(s, g, issued = TODAY) {
       subtotal: p.subtotal, gst: p.gst, total: p.total }
   })
   const subtotal = jobs.reduce((t, j) => t + j.subtotal, 0), gst = jobs.reduce((t, j) => t + j.gst, 0)
-  return { customerId: g.customerId, jobIds: g.jobIds, issued, due: dueFor(c?.terms, issued), terms: c?.terms || '', jobs, subtotal, gst, total: subtotal + gst }
+  const total = subtotal + gst, held = g.jobIds.reduce((t, id) => t + depositHeld(s.job[id].deposit), 0)
+  const deposit = Math.min(held, Math.round(total * 100) / 100)
+  return { ...(deposit ? { deposit, ...(held > deposit ? { depositOver: Math.round((held - deposit) * 100) / 100 } : {}) } : {}), customerId: g.customerId, jobIds: g.jobIds, issued, due: dueFor(c?.terms, issued), terms: c?.terms || '', jobs, subtotal, gst, total }
 }
 
 export default function Billing() {
@@ -50,6 +52,7 @@ export default function Billing() {
   const priced = (j) => priceDocket(j, s.asset[j.assetId])
   const jobTotal = (id) => { const j = s.job[id]; return j?.docket ? priced(j).total : 0 }
   const invAmount = (inv) => inv.total ?? inv.jobIds.reduce((t, id) => t + jobTotal(id), 0)
+  const invOwing = (inv) => (inv.total != null ? amountDue(inv) : invAmount(inv))
   const invStatus = (inv) => (inv.status !== 'paid' && daysUntil(inv.due) < 0 ? 'overdue' : inv.status)
 
   const ready = s.jobs.filter((j) => j.status === 'completed' && j.docket).sort((a, b) => a.date.localeCompare(b.date))
@@ -65,14 +68,14 @@ export default function Billing() {
     return {
       monthCount: thisMonth.length, monthValue: thisMonth.reduce((t, i) => t + invAmount(i), 0),
       overdueCount: overdueInv.length,
-      overdueValue: overdueInv.reduce((t, i) => t + invAmount(i), 0),
+      overdueValue: overdueInv.reduce((t, i) => t + invOwing(i), 0),
       avgDays: gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0,
     }
   }, [s.invoices, s.jobs, s.assets]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Debtors: unpaid invoices by how late they are.
   const debtors = useMemo(() => {
-    const open = s.invoices.filter((i) => i.status !== 'paid').map((i) => ({ id: i.id, customerId: i.customerId, amount: invAmount(i), issued: i.issued, due: i.due }))
+    const open = s.invoices.filter((i) => i.status !== 'paid').map((i) => ({ id: i.id, customerId: i.customerId, amount: invOwing(i), issued: i.issued, due: i.due }))
     const by = {}
     open.forEach((o) => {
       const late = -daysUntil(o.due)
@@ -115,9 +118,13 @@ export default function Billing() {
     const made = [], notes = []
     for (const g of preview.groups) {
       const c = s.customer[g.customerId]
-      const id = await s.addInvoice({ ...buildInvoice(s, g), status: 'sent', xero: false }, (n) => `Invoice ${n} created for ${c.name} (${g.jobIds.join(', ')})`)
+      const built = buildInvoice(s, g), settled = !!built.deposit && amountDue(built) === 0
+      const id = await s.addInvoice({ ...built, status: 'sent', xero: false }, (n) => `Invoice ${n} created for ${c.name} (${g.jobIds.join(', ')})`)
       if (!id) break
       made.push(id)
+      if (settled) s.updateInvoice(id, { status: 'paid', paidOn: TODAY }, `${id} fully covered by the deposit`)
+      if (built.depositOver) notes.push(`${id}: refund ${money(built.depositOver, true)} of the deposit in Stripe`)
+      if (xeroOn && built.deposit) notes.push(`Record the ${money(built.deposit, true)} deposit against ${id} in Xero`)
       const inv = { ...buildInvoice(s, g), id }
       if (s.links?.email) { const r = await emailInvoice(inv); if (!r.ok) notes.push(r.text) }
       if (xeroOn) { const r = await pushXero(inv); if (!r.ok) notes.push(r.text) }
@@ -213,11 +220,11 @@ export default function Billing() {
                         <td className="sub"><span className="only-phone">Due </span>{fmtDay(inv.due)}{st !== 'paid' && <span className={daysUntil(inv.due) < 0 ? 'bill-late' : 'muted'}>, {daysUntil(inv.due) < 0 ? `${-daysUntil(inv.due)}d late` : `in ${daysUntil(inv.due)}d`}</span>}</td>
                         <td className="sub"><InvBadge st={st} />{inv.emailedOn ? <span className="small muted"> Emailed {fmtDay(inv.emailedOn)}</span> : st !== 'paid' && <span className="small bill-late"> Not emailed</span>}{inv.reminded && <span className="small muted"> Reminded {fmtDay(inv.reminded)}</span>}</td>
                         <td className="sub">{inv.xero ? <span className="bill-xero"><Check size={14} />Synced</span> : xeroOn && inv.jobs ? <button className="btn sm ghost" disabled={busy} onClick={() => act(() => pushXero(inv))}>Send to Xero</button> : <span className="muted">Not synced</span>}</td>
-                        <td className="r num bill-strong">{money(amt, true)}</td>
+                        <td className="r num bill-strong">{money(amt, true)}{inv.deposit > 0 && st !== 'paid' && <div className="small muted">{money(invOwing(inv), true)} to pay</div>}</td>
                         <td className="sub bill-acts">
                           {st !== 'paid' ? (
                             <div className="row nowrap">
-                              <button className="btn sm" onClick={() => { s.updateInvoice(inv.id, { status: 'paid', paidOn: TODAY }, `Payment received for ${inv.id}, ${money(amt, true)} inc GST`); s.notify(`${inv.id} marked as paid`) }}><CheckCircle2 size={14} />Mark paid</button>
+                              <button className="btn sm" onClick={() => { s.updateInvoice(inv.id, { status: 'paid', paidOn: TODAY }, `Payment received for ${inv.id}, ${money(invOwing(inv), true)} inc GST`); s.notify(`${inv.id} marked as paid`) }}><CheckCircle2 size={14} />Mark paid</button>
                               <button className="btn sm ghost" onClick={() => setReminder(inv)}><Send size={14} />Reminder</button>
                             </div>
                           ) : <span className="small muted">Paid{inv.paidOn ? ` ${fmtDay(inv.paidOn)}` : ''}</span>}
@@ -292,7 +299,7 @@ export default function Billing() {
 
       {preview && <InvoicePreview groups={preview.groups} busy={busy} xeroOn={xeroOn} onClose={() => setPreview(null)} onConfirm={create} />}
       {view && <InvoiceView inv={s.invoices.find((i) => i.id === view.id) || view} busy={busy} onEmail={(inv) => act(() => emailInvoice(inv))} onClose={() => setView(null)} />}
-      {reminder && <ReminderModal inv={reminder} amount={invAmount(reminder)} onClose={() => setReminder(null)} />}
+      {reminder && <ReminderModal inv={reminder} amount={invOwing(reminder)} onClose={() => setReminder(null)} />}
       {statement && <StatementModal row={statement} onClose={() => setStatement(null)} />}
     </div>
   )
@@ -441,7 +448,9 @@ function InvoiceDoc({ inv }) {
       <div className="bill-totals bill-doc-totals">
         <div><span>Subtotal (ex GST)</span><span className="num">{money(inv.subtotal, true)}</span></div>
         <div><span>GST 10%</span><span className="num">{money(inv.gst, true)}</span></div>
-        <div className="bill-total"><span>Total due {fmtDay(inv.due)}</span><span className="num">{money(inv.total, true)}</span></div>
+        {inv.deposit > 0 && <><div><span>Total inc GST</span><span className="num">{money(inv.total, true)}</span></div>
+          <div><span>Less deposit paid by card</span><span className="num">{money(-inv.deposit, true)}</span></div></>}
+        <div className="bill-total"><span>{inv.deposit > 0 ? 'Balance' : 'Total'} due {fmtDay(inv.due)}</span><span className="num">{money(amountDue(inv), true)}</span></div>
       </div>
       <p className="small muted bill-doc-foot">Pay by EFT{company.bank ? ` to ${company.bank}` : ''}, quoting {inv.id}.</p>
     </div>

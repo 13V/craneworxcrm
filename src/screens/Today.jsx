@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowRight, Smartphone, ShieldAlert, Inbox, FileText, Receipt, CalendarX, Truck, Wrench, HardHat, CheckCircle2, CalendarRange, ChevronRight, ClipboardCheck, PenLine } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { TODAY, ymd, ticketTypes } from '../data.js'
-import { money, parseDay, fmtDay, time12, toMin, expiryState, priceEstimate, priceDocket, docketHours, daysUntil } from '../logic.js'
+import { money, parseDay, fmtDay, time12, toMin, expiryState, priceEstimate, priceDocket, docketHours, daysUntil, amountDue } from '../logic.js'
 import { PageHead, Card, Stat, Badge, StatusBadge, Avatar, Empty } from '../ui.jsx'
 import { AskHome } from '../Assistant.jsx'
 import './Today.css'
@@ -50,7 +50,7 @@ export default function Today() {
     // Overdue debtors
     const overdue = s.invoices.filter((i) => i.status !== 'paid' && daysUntil(i.due) < 0).map((i) => ({
       id: i.id, customerId: i.customerId, due: i.due,
-      amount: i.total ?? i.jobIds.reduce((t, id) => { const j = s.job[id]; return j?.docket ? t + priceDocket(j, s.asset[j.assetId]).total : t }, 0),
+      amount: i.total != null ? amountDue(i) : i.jobIds.reduce((t, id) => { const j = s.job[id]; return j?.docket ? t + priceDocket(j, s.asset[j.assetId]).total : t }, 0),
     }))
     const overdueValue = overdue.reduce((t, i) => t + i.amount, 0)
     const oldest = overdue.reduce((m, i) => Math.max(m, -daysUntil(i.due)), 0)
@@ -68,6 +68,8 @@ export default function Today() {
       t: `${j.id} has no crane or operator`, sub: `${j.title}, ${s.customer[j.customerId]?.name}, ${fmtDay(j.date)}`, cta: 'Allocate' }))
     live.filter((j) => j.acceptedOnline && j.assetId && !j.operatorId && j.date >= TODAY).forEach((j) => att.push({ tone: 'orange', Icon: FileText, href: `#job-${j.id}`,
       t: `${j.id} accepted online, needs a crew`, sub: `${j.title}, ${s.customer[j.customerId]?.name}, ${fmtDay(j.date)}`, cta: 'Allocate' }))
+    s.quotes.filter((q) => q.depositHold).forEach((q) => att.push({ tone: 'red', Icon: Receipt, href: `#quote-${q.id}`,
+      t: `${q.id}: deposit paid but no job booked`, sub: `${q.title}, ${s.customer[q.customerId]?.name}`, cta: 'Sort out' }))
     s.enquiries.filter((e) => e.status === 'new').forEach((e) => att.push({ tone: 'orange', Icon: Inbox, href: '#enquiries',
       t: `New enquiry from ${e.name}`, sub: [e.liftType, e.where].filter(Boolean).join(', '), cta: 'Reply' }))
     s.crew.forEach((p) => {
@@ -88,7 +90,7 @@ export default function Today() {
         sub: a.status === 'workshop' ? 'In the workshop, blocked from bookings' : a.rego, cta: 'Fleet' }))
     })
     s.quotes.filter((q) => q.status === 'sent').forEach((q) => att.push({ tone: 'blue', Icon: FileText, href: `#quote-${q.id}`,
-      t: `${q.id} sent ${daysUntil(q.created) === 0 ? 'today' : pl(-daysUntil(q.created), 'day') + ' ago'}, ${q.linkViewedAt ? 'opened, ' : ''}no answer`, sub: `${q.title}, ${s.customer[q.customerId]?.name}`, cta: 'Follow up' }))
+      t: `${q.id} sent ${daysUntil(q.created) === 0 ? 'today' : pl(-daysUntil(q.created), 'day') + ' ago'}, ${q.signedAt ? 'signed, deposit not paid' : `${q.linkViewedAt ? 'opened, ' : ''}no answer`}`, sub: `${q.title}, ${s.customer[q.customerId]?.name}`, cta: 'Follow up' }))
     overdue.forEach((i) => att.push({ tone: 'red', Icon: Receipt, href: '#billing',
       t: `${i.id} overdue ${pl(-daysUntil(i.due), 'day')}, ${money(i.amount)}`, sub: s.customer[i.customerId]?.name, cta: 'Chase' }))
     const rank = { red: 0, orange: 1, amber: 2, blue: 3 }

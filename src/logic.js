@@ -63,6 +63,14 @@ export function priceEstimate({ asset, estHours, travel = 0, dogman = false, pil
   return { lines, subtotal, gst, total: subtotal + gst, loading: load }
 }
 
+// Money already taken for a job or quote, less anything refunded.
+export const depositHeld = (d) => (d ? Math.max(0, Math.round((d.amount - (d.refunded || 0)) * 100) / 100) : 0)
+// What's left to pay on an invoice once any deposit is taken off.
+export const amountDue = (inv) => Math.max(0, Math.round(((inv.total || 0) - (inv.deposit || 0)) * 100) / 100)
+export const stripeUrl = (d) => `https://dashboard.stripe.com/${d.test ? 'test/' : ''}payments/${d.paymentId}`
+// Customers on trading terms sign only; everyone else can be asked for a deposit.
+export const hasAccount = (c) => !!c?.terms && c.terms !== 'Pay on completion'
+
 // The suburb is whatever follows the last comma in the address.
 export const suburbOf = (address) => (address || '').split(',').map((x) => x.trim()).filter(Boolean).pop() || 'Adelaide'
 

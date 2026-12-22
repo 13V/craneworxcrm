@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { Smartphone, Link2, CheckCircle2, UserPlus, Pencil } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { supa } from '../supa.js'
-import { rateCard, company } from '../data.js'
+import { rateCard, company, deposits } from '../data.js'
 import { money } from '../logic.js'
 import { PageHead, Card, Badge, Avatar, Modal, Alert, Field } from '../ui.jsx'
 import { Silhouette } from './Fleet.jsx'
@@ -53,6 +53,23 @@ function RateCardForm() {
       </div>
       <div className="small muted">All rates are ex GST; {rateCard.gst * 100}% GST is added on quotes and invoices. After hours means weekdays before 6am or after 6pm. Invoices already created keep the rates they were issued at.</div>
       <div><button className="btn primary" onClick={save}>Save rate card</button></div>
+    </div>
+  )
+}
+
+function DepositForm() {
+  const s = useStore()
+  const [f, setF] = useState({ ...deposits })
+  const save = () => {
+    s.saveSetting('deposits', { pct: Math.min(100, Math.max(0, Math.round(Number(f.pct) || 0))), terms: String(f.terms).trim() }, 'Deposit settings updated')
+    s.notify('Deposit settings saved. Quotes you send from now on use them')
+  }
+  return (
+    <div className="card-body stack">
+      <Field label="Deposit on quotes (%)"><input className="input num" style={{ maxWidth: 140 }} type="number" min="0" max="100" step="5" value={f.pct} onChange={(e) => setF((x) => ({ ...x, pct: e.target.value }))} /></Field>
+      <Field label="Refund terms (printed on quotes that ask for a deposit)"><textarea className="input" value={f.terms} onChange={(e) => setF((x) => ({ ...x, terms: e.target.value }))} /></Field>
+      <div className="small muted">Asked for by default when the customer pays on completion. You can change it on each quote as you send it. Set it to 0 to stop asking.</div>
+      <div><button className="btn primary" onClick={save}>Save deposit settings</button></div>
     </div>
   )
 }
@@ -214,6 +231,7 @@ function Connections() {
       {row('Website enquiry form', L.website, L.website ? 'Enquiries from craneworx.net.au land in Enquiries as well as being emailed to the yard.' : 'The form on craneworx.net.au still only emails the yard.')}
       {row('Email', L.email, L.email ? `Quotes, invoices, reminders, statements and signed dockets go out from ${L.emailFrom}. Replies come to ${company.email}.` : 'Needs a Resend key and a verified Craneworx sending address. Until then nothing is emailed to customers.')}
       {row('SMS', !!L.sms, L.sms ? `ETA texts, quotes and crew job details send through ${L.sms === 'twilio' ? 'Twilio' : 'ClickSend'} from ${L.smsFrom}.` : 'Needs a Twilio or ClickSend account and a sending number or registered sender name. Until then no texts are sent.')}
+      {row('Card payments', !!s.cards?.on, s.cards?.on ? `Deposits are taken through Stripe on the quote link${s.cards.test ? '. Test mode: no real money moves' : ''}.` : 'Needs a Stripe key and webhook secret. Until then customers can sign quotes but not pay deposits.', s.cards?.on && s.cards.test ? <Badge tone="amber">Test mode</Badge> : null)}
       {row('Xero', !!X?.connected, X?.connected ? `Connected to ${X.org || 'your Xero organisation'}. New invoices go across as approved sales invoices; payments are pulled back from the Invoices page.`
         : L.xeroKeys ? 'Ready to connect. Sign in to Xero as someone who can approve invoices.' : 'Needs a Xero app set up for Craneworx first (client ID and secret).',
         X?.connected ? <button className="btn sm" disabled={busy} onClick={disconnectXero}>Disconnect</button> : L.xeroKeys ? <button className="btn sm primary" disabled={busy} onClick={connectXero}>Connect Xero</button> : null)}
@@ -271,6 +289,7 @@ export default function Settings() {
             <div className="card-body small muted set-note">Check these against your real rates. Changes flow straight into new quotes. Add or remove machines on the <a href="#fleet">Fleet</a> page.</div>
           </Card>
           <Card title="Labour, loadings and terms"><RateCardForm key={JSON.stringify(s.settings.rateCard)} /></Card>
+          <Card title="Deposits"><DepositForm key={JSON.stringify(s.settings.deposits)} /></Card>
           <Card title="Company details"><CompanyForm key={JSON.stringify(s.settings.company)} /></Card>
           <Card title="Numbering"><Numbering /></Card>
         </div>

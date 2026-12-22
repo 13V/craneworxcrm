@@ -1,10 +1,11 @@
 import logo from './assets/logo.webp'
 import { company, rateCard, TODAY } from './data.js'
 import { money, fmtDay, fmtLong, time12 } from './logic.js'
+import { SignatureMark } from './Signature.jsx'
 import './QuoteDoc.css'
 
 // The quote as the customer sees it: the office preview and the customer's own page both use this.
-export default function QuoteDoc({ id, custName, contact, phone, f, craneName, price, valid, terms, issued = TODAY }) {
+export default function QuoteDoc({ id, custName, contact, phone, f, craneName, price, valid, terms, issued = TODAY, deposit, signed }) {
   return (
     <article className="enq-doc" aria-label={`Quote ${id} preview`}>
       <header className="enq-doc-head">
@@ -47,6 +48,7 @@ export default function QuoteDoc({ id, custName, contact, phone, f, craneName, p
         <div><span>Subtotal</span><span>{money(price.subtotal, true)}</span></div>
         <div><span>GST 10%</span><span>{money(price.gst, true)}</span></div>
         <div className="enq-doc-total"><span>Total inc GST</span><span>{money(price.total, true)}</span></div>
+        {deposit && <div><span>Deposit to lock in the date</span><span>{money(deposit.amount, true)}</span></div>}
       </div>
       {f.notes && <div className="enq-doc-notes"><b>Notes</b><p>{f.notes}</p></div>}
       <div className="enq-doc-terms">
@@ -56,9 +58,17 @@ export default function QuoteDoc({ id, custName, contact, phone, f, craneName, p
           <li>Travel is charged yard to yard from {company.yard.split(',')[1]?.trim() || 'Wingfield'}.</li>
           <li>Cancellation: {rateCard.cancellation.toLowerCase()}.</li>
           <li>Payment terms: {terms && terms !== 'Pay on completion' ? `${terms} on your account` : 'payment on completion'}. Extra time on site is charged at the hourly rate.</li>
+          {deposit && <li>Deposit: {money(deposit.amount, true)} ({deposit.pct}%) books the date and comes off the final invoice. {deposit.terms}</li>}
           <li>The customer provides safe access and ground able to take the crane’s outrigger or wheel loads.</li>
         </ul>
       </div>
+      {signed && (
+        <div className="enq-doc-sign">
+          <div><span>Accepted and signed by</span><b>{signed.by}</b><div>{fmtDay(signed.at, { day: 'numeric', month: 'long', year: 'numeric' })}, {time12(signed.at.slice(11))} Adelaide time</div>
+            {signed.po && <div>PO {signed.po}</div>}{signed.paid > 0 && <div>Deposit paid: {money(signed.paid, true)}</div>}</div>
+          <SignatureMark sig={signed.signature} by={signed.by} />
+        </div>
+      )}
       <footer className="enq-doc-foot">{company.name}, {company.serviceArea}</footer>
     </article>
   )

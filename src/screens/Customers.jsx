@@ -25,11 +25,11 @@ function accountOf(s, c) {
   const invs = s.invoices.filter((i) => i.customerId === c.id).map((i) => ({ ...i, amount: invoiceTotal(s, i), prior: false }))
   const all = [...invs].sort((a, b) => b.issued.localeCompare(a.issued))
   const unpaid = all.filter((i) => !['paid', 'void', 'draft'].includes(i.status))
-  const owing = unpaid.reduce((t, i) => t + i.amount, 0)
+  const owing = unpaid.reduce((t, i) => t + i.amount - (i.deposit || 0), 0)
   const overdue = unpaid.filter((i) => i.status === 'overdue' || (i.due && i.due < TODAY))
   const jobs = s.jobs.filter((j) => j.customerId === c.id).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start))
   const past = jobs.filter((j) => j.date <= TODAY && j.status !== 'cancelled')
-  return { all, owing, overdue, overdueAmt: overdue.reduce((t, i) => t + i.amount, 0), jobs, lastJob: past[0], overLimit: c.creditLimit > 0 && owing > c.creditLimit }
+  return { all, owing, overdue, overdueAmt: overdue.reduce((t, i) => t + i.amount - (i.deposit || 0), 0), jobs, lastJob: past[0], overLimit: c.creditLimit > 0 && owing > c.creditLimit }
 }
 
 export default function Customers({ page, param }) {

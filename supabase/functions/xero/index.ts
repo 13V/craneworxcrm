@@ -127,7 +127,7 @@ async function push(invoiceId: string) {
       Description: `${j.id} ${j.title}: ${l.label}${l.note ? ` (${l.note})` : ""}`,
       Quantity: l.unit ? r4(l.qty) : 1, UnitAmount: l.unit ? r4(l.rate) : r4(l.amount), AccountCode: account, TaxType: "OUTPUT",
     })));
-  const pos = [...new Set(inv.jobs.map((j: { po?: string }) => j.po).filter(Boolean))].join(", ");
+  const pos = [...new Set(inv.jobs.map((j: { po?: string }) => j.po).filter(Boolean)), ...(inv.deposit ? [`$${Number(inv.deposit).toFixed(2)} deposit paid by card`] : [])].join(", ");
   const out = await xfetch(c, "/Invoices?unitdp=4", { method: "POST", body: JSON.stringify({ Invoices: [{
     Type: "ACCREC", Contact: { ContactID: contactId }, Date: inv.issued, DueDate: inv.due, InvoiceNumber: inv.id, Reference: pos || undefined,
     LineAmountTypes: "Exclusive", Status: "AUTHORISED", LineItems }] }) });

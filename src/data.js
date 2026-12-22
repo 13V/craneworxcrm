@@ -33,7 +33,14 @@ export const rateCard = {
   gst: 0.1,
 }
 
+// Deposits asked for on quotes to customers without an account.
+export const deposits = {
+  pct: 25,
+  terms: 'We refund it in full if we can’t do the job, or if you cancel more than 24 hours before the start.',
+}
+
 export function applySettings(settings) {
+  if (settings.deposits) Object.assign(deposits, settings.deposits)
   if (settings.company) Object.assign(company, settings.company)
   if (settings.rateCard) Object.assign(rateCard, settings.rateCard)
 }
