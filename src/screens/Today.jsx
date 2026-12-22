@@ -193,8 +193,8 @@ export default function Today() {
                   {jobs.map((j) => {
                     const st = toMin(j.start), end = st + j.estHours * 60
                     const shownEnd = j.status === 'onsite' ? Math.max(end, Math.min(nowMin, 1080)) : end
-                    const left = Math.max(0, (st - 360) / 720) * 100
-                    const width = Math.max(2, (Math.min(shownEnd, 1080) - Math.max(st, 360)) / 720 * 100)
+                    const left = Math.min(93, Math.max(0, (st - 360) / 720) * 100)   // night jobs sit at the end of the row
+                    const width = Math.max(3, (Math.min(shownEnd, 1080) - Math.max(st, 360)) / 720 * 100)
                     const over = j.status === 'onsite' && nowMin > end ? ((nowMin - end) / (shownEnd - Math.max(st, 360))) * 100 : 0
                     const op = s.person[j.operatorId]
                     const cls = j.status === 'onsite' ? 'live' : j.status === 'completed' ? 'done' : 'booked'

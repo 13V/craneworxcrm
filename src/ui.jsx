@@ -7,9 +7,9 @@ export function PageHead({ title, sub, children, crumb, eyebrow, badge }) {
   return (
     <div className="page-head">
       <div className="ph-main">
-        <nav className="bc" aria-label="Breadcrumb">
+        <nav className={`bc${crumb ? ' has-up' : ''}`} aria-label="Breadcrumb">
           <a href="#today">Home</a>
-          {crumb && <><span aria-hidden="true">/</span><a href={crumb.href}>{crumb.label}</a></>}
+          {crumb && <><span aria-hidden="true">/</span><a className="bc-up" href={crumb.href}>{crumb.label}</a></>}
           <span aria-hidden="true">/</span><b>{eyebrow || title}</b>
         </nav>
         <div className="ph-title">{eyebrow && <span className="ph-id">{eyebrow}</span>}<h1>{title}</h1>{badge}</div>

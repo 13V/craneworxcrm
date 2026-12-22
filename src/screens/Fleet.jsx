@@ -4,6 +4,7 @@ import { useStore, go } from '../store.jsx'
 import { TODAY, ymd, ticketTypes } from '../data.js'
 import { expiryState, fmtDay, dayLabel, time12, parseDay, docketHours, money } from '../logic.js'
 import { PageHead, Card, Badge, StatusBadge, ExpiryBadge, Alert, Modal, Field, Seg, Empty } from '../ui.jsx'
+import { still } from '../three/kind.js'
 import './Fleet.css'
 
 const SERVICE_INTERVAL = 500
@@ -40,8 +41,10 @@ function compliance(a) {
 const Model3D = lazy(() => import('../three/Model3D.jsx'))
 
 // The 3D model, with the flat drawing shown while it loads or if the device can't do 3D.
-export function Machine({ asset, spin = 'hover', flatSize = 120 }) {
-  const flat = <Silhouette asset={asset} size={flatSize} />
+export function Machine({ asset, spin = 'hover' }) {
+  const flat = <img className="m3d-still" src={still(asset)} alt="" loading="lazy" />
+  // On a phone the list shows still pictures: nothing to hover, and it saves several megabytes of mobile data.
+  if (spin === 'hover' && window.matchMedia('(max-width: 900px), (hover: none)').matches) return flat
   if (typeof WebGLRenderingContext === 'undefined') return flat
   return <Suspense fallback={flat}><Model3D asset={asset} spin={spin} fallback={flat} /></Suspense>
 }
@@ -258,7 +261,7 @@ function AssetDetail({ id }) {
 
       {a.status === 'workshop' && <div style={{ marginBottom: 16 }}><Alert tone="red">In the workshop. The dispatch board blocks this machine until it’s marked available.</Alert></div>}
 
-      <div className="grid g-main">
+      <div className="grid g-main fleet-main">
         <div className="stack" style={{ gap: 16 }}>
           <Card title="Details and compliance">
             <div className="card-body">
@@ -318,7 +321,7 @@ function AssetDetail({ id }) {
         <div className="stack" style={{ gap: 16, alignContent: 'start' }}>
           <Card className="fleet-hero">
             <div className="card-body stack">
-              <div className="fleet-hero-sil fleet-hero-3d"><Machine asset={a} spin="drag" flatSize={220} /><span className="small muted fleet-hero-hint">Drag to turn</span></div>
+              <div className="fleet-hero-sil fleet-hero-3d"><Machine asset={a} spin="drag" /><span className="small muted fleet-hero-hint">Drag to turn</span></div>
               <div className="spread"><Badge tone={st.tone} dot>{st.label}</Badge>{st.job && <a className="small" href={`#job-${st.job.id}`}>{st.job.id} at {time12(st.job.start)}</a>}</div>
               <HourMeter asset={a} />
             </div>

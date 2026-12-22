@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { loadModel, modelKey, studio } from './models.js'
+import { loadModel, studio } from './models.js'
+import { modelKey, still } from './kind.js'
 
 // One WebGL renderer draws every model and the picture is copied onto each card's own canvas,
 // so a page of machines never runs into the browser's limit on 3D canvases.
@@ -137,5 +138,6 @@ export default function Model3D({ asset, spin = 'hover', className = '', label, 
     }
   }, [key, spin]) // eslint-disable-line react-hooks/exhaustive-deps
   if (failed) return fallback
-  return <canvas ref={ref} className={`m3d ${spin === 'drag' ? 'm3d-drag' : ''} ${ready ? 'on' : ''} ${className}`} role="img" aria-label={label || `3D model of ${asset.name}`} />
+  return <canvas ref={ref} className={`m3d ${spin === 'drag' ? 'm3d-drag' : ''} ${ready ? 'on' : ''} ${className}`} role="img" aria-label={label || `3D model of ${asset.name}`}
+    style={ready ? undefined : { background: `url(${still(asset)}) center / contain no-repeat` }} />
 }

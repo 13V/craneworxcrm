@@ -130,13 +130,12 @@ export function AskHome() {
   )
 }
 
-export default function Assistant({ fab = true }) {
+export default function Assistant({ fab = true, open, setOpen }) {
   const s = useStore(), chat = useContext(Chat), { msgs } = chat
-  const [open, setOpen] = useState(false)
   const end = useRef(null), box = useRef(null)
 
   useEffect(() => { if (open) end.current?.scrollIntoView({ block: 'end' }) }, [msgs, open])
-  useEffect(() => { if (open) { s.reloadLinks(); box.current?.focus() } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { s.reloadLinks(); if (window.matchMedia('(pointer: fine)').matches) box.current?.focus() } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return
     const esc = (e) => e.key === 'Escape' && setOpen(false)

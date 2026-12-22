@@ -1,0 +1,168 @@
+/* Phones and small tablets. Loaded last, so it has the final say below 900px.
+   Everything you tap is at least 40px high, 44px where it matters, and inputs are 16px so iPhones don't zoom in. */
+.kv { margin: 0 }
+.tab-dot { position: absolute; top: 9px; left: calc(50% + 11px); width: 7px; height: 7px; border-radius: 50%; background: var(--orange) }
+.side-scrim { display: none }
+
+@media (max-width: 900px) {
+  :root { --bar: calc(56px + env(safe-area-inset-bottom)); --gut-l: max(10px, env(safe-area-inset-left)); --gut-r: max(10px, env(safe-area-inset-right)) }
+  html { -webkit-text-size-adjust: 100%; scroll-padding: calc(62px + env(safe-area-inset-top)) 0 calc(var(--bar) + 12px) }
+  body { overscroll-behavior-y: none }
+  a, button, label, select, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+  .btn:active, .chip:active, .seg button:active, .tabbar :is(a, button):active, .hdr-btn:active, .hdr-new:active, .fleet-card:active, .board-pill:active, .add-list button:active { opacity: .65 }
+  .btn:disabled:active { opacity: .45 }
+
+  /* Top bar */
+  .hdr { height: calc(54px + env(safe-area-inset-top)); padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); gap: 4px }
+  .hdr-logo { height: 44px }
+  .hdr-btn.only-phone { display: inline-grid !important; width: 44px; height: 44px }
+  .hdr-ask { color: #ff9d52 }
+  .hdr-new.only-phone { display: inline-grid !important; place-items: center; width: 44px; height: 40px; padding: 0; margin: 0 0 0 2px; border-radius: 8px }
+  .hdr-search.open { top: calc(6px + env(safe-area-inset-top)) }
+  .hdr-search.open input { height: 42px; border-radius: 8px; padding-left: 36px }
+  .hdr-search.open svg { top: 14px; left: 12px; color: var(--muted) }
+  .hdr-search.open .search-pop { top: 48px; max-height: min(60dvh, 420px); overflow-y: auto; overscroll-behavior: contain }
+
+  /* Page */
+  .content { padding: 12px var(--gut-r) calc(var(--bar) + 24px) var(--gut-l) }
+  .bc { display: none }
+  .bc.has-up { display: block; margin: -8px 0 0 }
+  .bc.has-up > :not(.bc-up) { display: none }
+  .bc-up { display: inline-flex; align-items: center; min-height: 40px; padding-right: 16px; font-size: 14px; font-weight: 550 }
+  .bc-up::before { content: ''; width: 8px; height: 8px; margin: 0 7px 0 3px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg) }
+  .ph-title h1, .page-head h1, .today-head h1 { font-size: 22px; line-height: 1.2 }
+  .page-head p { font-size: 13px }
+  .stat .d, .kpis small { font-size: 12px }
+  .badge { font-size: 12px }
+
+  /* Buttons and fields */
+  .btn, .ph-actions .btn, .modal-foot .btn, .btn.block { min-height: 44px; font-size: 14px; border-radius: 6px }
+  .btn.sm { min-height: 40px; padding: 0 12px; font-size: 13px }
+  .card-head .btn.sm { margin-block: -4px }
+  .icon-btn, .ai-ic { width: 44px; height: 44px; border-radius: 6px }
+  .seg { border-radius: 8px; padding: 3px }
+  .seg button { min-height: 38px; padding: 3px 13px; font-size: 13.5px; border-radius: 6px }
+  .chip { min-height: 40px; padding: 4px 14px; font-size: 13.5px; border-radius: 99px }
+  .content .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: calc(var(--gut-l) * -1); margin-right: calc(var(--gut-r) * -1); padding: 0 var(--gut-r) 0 var(--gut-l) }
+  .content .card .chips { margin: 0 -10px; padding: 0 10px }
+  .content .chips::-webkit-scrollbar, .views::-webkit-scrollbar { display: none }
+  .content .chips .chip { flex: none }
+  .views button { min-height: 44px; font-size: 13.5px }
+  .rec-tabs button { min-height: 46px; font-size: 13.5px }
+  .check { min-height: 44px }
+  .check input { width: 20px; height: 20px }
+  .field { min-width: 0 }
+  .input, select.input, textarea.input { min-height: 44px; border-radius: 6px; min-width: 0; max-width: 100% }
+  input[type=date].input, input[type=time].input { -webkit-appearance: none; appearance: none; width: 100% }
+  input::-webkit-date-and-time-value { text-align: left }
+  /* Short fields sit side by side instead of one long column */
+  .content .g2:has(> .field > :is([type=date], [type=time], [type=number])), .modal :is(.g2, .g3):has(> .field > :is([type=date], [type=time], [type=number])) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end }
+  .modal .g3:has(> .field > [type=number]) > .field:last-child:nth-child(odd) { grid-column: 1 / -1 }
+  .content a[href^="tel:"]:not(.btn, .enq-phone), .content a[href^="sms:"]:not(.btn) { padding-block: 11px; margin-block: -11px }
+
+  .content .form-grid:has([type=number]) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end }
+  .content .form-grid > .field:not(:has([type=number])) { grid-column: 1 / -1 }
+  .dg-search svg { top: 15px }
+
+  /* Pop-ups slide up from the bottom */
+  .overlay { overscroll-behavior: contain }
+  .modal, .modal.wide { max-height: calc(100dvh - env(safe-area-inset-top) - 24px) }
+  .modal-head { padding: 10px 10px 10px 16px }
+  .modal-head .icon-btn { border-color: transparent; background: var(--panel-2) }
+  .modal-body { padding: 14px 16px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch }
+  .modal-foot { padding: 12px 16px max(12px, env(safe-area-inset-bottom)) }
+  .modal:not(:has(.modal-foot)) .modal-body { padding-bottom: max(18px, env(safe-area-inset-bottom)) }
+  .toast { bottom: calc(var(--bar) + 14px); max-width: calc(100vw - 24px) }
+  body:has(.enq-bar) .toast { bottom: calc(var(--bar) + 78px) }
+
+  /* Add sheet */
+  .add-list { display: grid; margin: -8px 0 }
+  .add-list button { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--line-2); background: none; color: var(--ink); font: 400 13px/1.4 var(--body); text-align: left; cursor: pointer }
+  .add-list button:last-child { border-bottom: 0 }
+  .add-list svg { flex: none; box-sizing: content-box; padding: 10px; border-radius: 10px; color: var(--orange); background: color-mix(in srgb, var(--orange) 11%, var(--panel)) }
+  .add-list span { color: var(--muted) }
+  .add-list b { display: block; font-size: 16px; font-weight: 600; color: var(--ink) }
+
+  /* Bottom bar and the More menu */
+  .tabbar { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right) }
+  .tabbar button { display: grid; justify-items: center; gap: 2px; min-height: 56px; padding: 8px 0 7px; border: 0; background: none; color: var(--muted); font: 500 11px var(--body); position: relative; cursor: pointer }
+  .tabbar button.on { color: var(--orange); font-weight: 650 }
+  .tabbar button.on::before { content: ''; position: absolute; top: 0; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: var(--orange) }
+  .tabbar a .count { font-size: 11px }
+  .side-scrim { display: block; position: fixed; inset: 0; z-index: 69; background: rgb(0 0 0 / .45); animation: ai-fade .2s ease }
+  .side.open { inset: 0 0 0 auto; width: min(300px, 82vw); box-shadow: none; padding: calc(8px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) 10px; overflow-y: auto; overscroll-behavior: contain; animation: side-in .22s cubic-bezier(.2, .8, .2, 1) }
+  .side .nav-a { min-height: 44px; font-size: 15px }
+  .side .group { padding-top: 10px }
+  .side .foot { gap: 2px }
+  .side .me { padding: 8px 10px }
+
+  /* The Ask button lives in the top bar here, so nothing floats over the page */
+  .ai-fab { display: none }
+  .ai-form textarea, .ai-home .ai-form textarea { font-size: 16px }
+  .ai-send, .ai-home .ai-send { width: 40px; height: 40px }
+  .ai-chips button { min-height: 40px }
+  .ai-ideas button { min-height: 46px; font-size: 14px }
+  .ai-panel { inset: 0; width: auto; height: 100dvh; border: 0; border-radius: 0 }
+  .ai-head { padding-top: calc(10px + env(safe-area-inset-top)) }
+  .ai-msg { font-size: 15px }
+  .ai-body { overscroll-behavior: contain }
+
+  /* Home */
+  .ai-home h2 { overflow-wrap: anywhere }
+  .ai-home h2, .ai-home h2 + * { white-space: normal }
+  .card-body.row { flex-wrap: nowrap }
+  .yard-block { min-width: 0 }
+  .yard-row { grid-template-columns: 124px minmax(0, 1fr) }
+  .yard-label { padding: 6px 0 }
+  .yard-scale .yard-track span { font-size: 12px }
+  /* Schedule */
+  .board-pill em { font-size: 11.5px }
+  .board-phone-day { font-size: 19px }
+  .board-pcard-t { padding: 4px 0 }
+  .board-strip { margin: 0 calc(var(--gut-r) * -1) 0 calc(var(--gut-l) * -1); padding: 2px var(--gut-r) 8px var(--gut-l); scroll-padding: 0 var(--gut-l) }
+  /* Lists: press feedback on the whole row */
+  .tbl-stack tr.click:active, a.li:active { background: var(--hover) }
+  /* Fleet */
+  .fleet-main > .stack { display: contents }
+  .fleet-main .fleet-hero { order: -1 }
+  .fleet-hero-3d { height: 230px }
+  .fleet-card { padding: 12px; gap: 10px }
+  .fleet-card-top { height: 172px; padding-top: 30px }
+  .fleet-kv { grid-template-columns: 118px minmax(0, 1fr); gap: 10px 12px }
+  .fleet-kv dt { margin: 0; font-size: 12.5px }
+  .m3d-drag { touch-action: pan-y }
+  /* Settings */
+  .set-jump { position: sticky; top: calc(54px + env(safe-area-inset-top)); z-index: 5; margin-bottom: 10px; padding-block: 8px !important; background: var(--bg) }
+  .set-jump.only-phone { display: flex !important }
+  .set-grid .card { scroll-margin-top: 62px }
+  /* Live map */
+  .lm-map { height: max(340px, calc(100dvh - 330px - env(safe-area-inset-bottom))); min-height: 0 }
+  .lm-side.lm-side.quiet { width: auto }
+  .maplibregl-ctrl-group button { width: 40px !important; height: 40px !important }
+  /* Quote builder: total and Send stay in reach */
+  .enq-bar { position: fixed; left: 0; right: 0; bottom: var(--bar); z-index: 30; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -4px 14px rgb(16 24 40 / .08) }
+  .enq-bar > div { display: flex; align-items: center; gap: 8px; padding: 8px var(--gut-r) 8px var(--gut-l) }
+  .enq-bar-sum { flex: 1; min-width: 0; display: grid; font-size: 12.5px; line-height: 1.25; color: var(--muted) }
+  .enq-bar-sum b { font-size: 18px; color: var(--ink) }
+  .content:has(.enq-bar) { padding-bottom: calc(var(--bar) + 88px) }
+  .enq-btns .btn:first-child { flex-basis: 100% }
+  .enq-pipe { margin: 0 calc(var(--gut-r) * -1) 0 calc(var(--gut-l) * -1); padding: 0 var(--gut-r) 6px var(--gut-l) }
+  /* Automations */
+  .au-more { min-height: 40px }
+  .au-switch { position: relative; touch-action: manipulation }
+  .au-switch::before { content: ''; position: absolute; inset: -10px -8px }
+}
+@keyframes side-in { from { transform: translateX(100%) } }
+
+/* Phone held sideways: slimmer bars, so there's room for the page */
+@media (max-width: 900px) and (max-height: 480px) {
+  :root { --bar: calc(44px + env(safe-area-inset-bottom)) }
+  .tabbar :is(a, button) { grid-auto-flow: column; align-content: center; justify-content: center; align-items: center; gap: 7px; min-height: 44px; padding: 0; font-size: 12px }
+  .tabbar a .count { left: calc(50% - 34px) }
+  .tab-dot { left: calc(50% - 14px) }
+  .hdr { position: relative }
+  .set-jump { position: static }
+  .ph-actions { width: auto }
+  .ph-actions .btn { flex: 0 1 auto }
+  .lm-map { height: calc(100dvh - 70px) }
+}

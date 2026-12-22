@@ -274,7 +274,10 @@ export default function Settings() {
   return (
     <>
       <PageHead title="Rate card & settings" sub="Rates, company details, logins and connections." />
-      <div className="grid g-main">
+      <div className="chips set-jump only-phone" role="group" aria-label="Jump to">
+        {['Rates', 'Labour', 'Deposits', 'Company', 'Numbering', 'Logins', 'Connections', 'Messages'].map((l, i) => <button key={l} className="chip" onClick={() => document.querySelectorAll('.set-grid .card')[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{l}</button>)}
+      </div>
+      <div className="grid g-main set-grid">
         <div className="stack" style={{ gap: 16 }}>
           <Card title="Wet hire rates (with operator)" action={<Badge>Ex GST</Badge>}>
             <div className="list">

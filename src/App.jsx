@@ -1,5 +1,6 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
-import { Zap, Map as MapIcon, LayoutDashboard, CalendarRange, Inbox, Briefcase, Users, Truck, HardHat, ShieldCheck, Receipt, Clock, Smartphone, Search, Menu, Settings as Cog, MoreHorizontal, Bell, Plus, X, ChevronDown, LogOut, KeyRound } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Zap, Map as MapIcon, LayoutDashboard, CalendarRange, Inbox, Briefcase, Users, Truck, HardHat, ShieldCheck, Receipt, Clock, Smartphone, Search, Settings as Cog, MoreHorizontal, Bell, Plus, X, ChevronDown, LogOut, KeyRound, Sparkles, FileText, UserPlus } from 'lucide-react'
+import { flushSync } from 'react-dom'
 import logo from './assets/logo.webp'
 import { useStore, useRoute, go } from './store.jsx'
 import { expiryState } from './logic.js'
@@ -9,7 +10,7 @@ import Today from './screens/Today.jsx'
 import Board from './screens/Board.jsx'
 import Enquiries from './screens/Enquiries.jsx'
 import Jobs from './screens/Jobs.jsx'
-import Customers from './screens/Customers.jsx'
+import Customers, { CustomerForm } from './screens/Customers.jsx'
 import Fleet from './screens/Fleet.jsx'
 import Crew from './screens/Crew.jsx'
 import Compliance from './screens/Compliance.jsx'
@@ -18,6 +19,7 @@ import Timesheets from './screens/Timesheets.jsx'
 import Operator from './screens/Operator.jsx'
 import Settings from './screens/Settings.jsx'
 import Automations from './screens/Automations.jsx'
+import NewJob from './NewJob.jsx'
 import Assistant, { AskProvider } from './Assistant.jsx'
 
 // The map and 3D libraries are big, so they only load when the map is opened.
@@ -40,6 +42,17 @@ export default function App() {
   const [meOpen, setMeOpen] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
   const [more, setMore] = useState(null)
+  const [askOpen, setAskOpen] = useState(false)
+  const [add, setAdd] = useState(null) // phone + button: 'pick', then 'job' or 'customer'
+  const find = useRef(null)
+
+  // The page behind the menu shouldn't scroll while it's open.
+  useEffect(() => {
+    if (!menu) return
+    const esc = (e) => e.key === 'Escape' && setMenu(false)
+    addEventListener('keydown', esc); document.body.style.overflow = 'hidden'
+    return () => { removeEventListener('keydown', esc); document.body.style.overflow = '' }
+  }, [menu])
 
   const counts = useMemo(() => {
     const newEnq = s.enquiries.filter((e) => e.status === 'new').length
@@ -76,6 +89,7 @@ export default function App() {
   ]
   // On smaller screens these fold into More so the menu never runs off the edge.
   const folded = ['compliance', 'timesheets', 'automations']
+  const tabs = ['today', 'board', 'enquiries', 'jobs'] // on the phone's bottom bar
   const foldedCount = nav.filter(([id]) => folded.includes(id)).reduce((t, n) => t + (n[3] || 0), 0)
   const groups = [['Work', nav.slice(0, 6)], ['Yard', nav.slice(6, 9)], ['Money', nav.slice(9, 11)], ['Office', nav.slice(11)]]
   const recent = [...s.activity].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8)
@@ -84,16 +98,17 @@ export default function App() {
     <AskProvider>
     <div className="shell">
       <header className="hdr">
-        <button className="hdr-btn only-phone" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={20} /></button>
         <a href="#today" className="hdr-logo"><img src={logo} alt="Craneworx crane hire service" /></a>
         <div className={`hdr-search${searchOpen ? ' open' : ''}`}>
           <Search size={15} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => { setQ(''); setSearchOpen(false) }, 200)} placeholder="Search jobs, customers, cranes, crew" aria-label="Search" />
+          <input ref={find} type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => { setQ(''); setSearchOpen(false) }, 200)} placeholder="Search jobs, customers, cranes, crew" aria-label="Search" />
           {results.length > 0 && <div className="search-pop">{results.map((r) => <a key={r.href} href={r.href}><div><div style={{ fontWeight: 600 }}>{r.t}</div><div className="small muted">{r.s}</div></div></a>)}</div>}
         </div>
         <div className="grow" />
-        <button className="hdr-btn only-phone" onClick={() => setSearchOpen(true)} aria-label="Search"><Search size={19} /></button>
-        <button className="hdr-new" aria-label="New quote" onClick={() => go('quote', 'new')}><Plus size={15} /><span className="hide-phone">New quote</span></button>
+        <button className="hdr-btn hdr-ask only-phone" onClick={() => setAskOpen(true)} aria-label="Ask the assistant"><Sparkles size={18} /></button>
+        <button className="hdr-btn only-phone" onClick={() => { flushSync(() => setSearchOpen(true)); find.current?.focus() }} aria-label="Search"><Search size={20} /></button>
+        <button className="hdr-new only-phone" aria-label="Add a quote, job or customer" onClick={() => setAdd('pick')}><Plus size={19} /></button>
+        <button className="hdr-new hide-phone" onClick={() => go('quote', 'new')}><Plus size={15} />New quote</button>
         <a className="hdr-btn hide-phone" href="#operator" title="Operator app" aria-label="Operator app"><Smartphone size={18} /></a>
         <div className="hdr-pop-wrap hide-phone">
           <button className="hdr-btn" onClick={() => setBell((v) => !v)} aria-label="Recent activity" aria-expanded={bell}><Bell size={18} />{counts.newEnq ? <span className="hdr-dot" /> : null}</button>
@@ -134,13 +149,14 @@ export default function App() {
           </div>
         )}
       </nav>
+      {menu && <div className="side-scrim" onClick={() => setMenu(false)} />}
       <aside className={`side${menu ? ' open' : ''}`} onClick={(e) => e.target.closest('a') && setMenu(false)}>
         <div className="brand"><img src={logo} alt="Craneworx" /><button className="hdr-btn" onClick={() => setMenu(false)} aria-label="Close menu"><X size={20} /></button></div>
         {groups.map(([g, items]) => (
           <div key={g}>
             <div className="group">{g}</div>
             {items.map(([id, label, Icon, count]) => (
-              <a key={id} href={`#${id}`} className={`nav-a${active === id ? ' on' : ''}`}><Icon size={17} />{label}{count ? <span className="count">{count}</span> : null}</a>
+              <a key={id} href={`#${id}`} className={`nav-a${active === id ? ' on' : ''}${tabs.includes(id) ? ' hide-phone' : ''}`}><Icon size={17} />{label}{count ? <span className="count">{count}</span> : null}</a>
             ))}
           </div>
         ))}
@@ -158,11 +174,22 @@ export default function App() {
         {[['today', 'Home', LayoutDashboard], ['board', 'Schedule', CalendarRange, counts.unalloc], ['enquiries', 'Quotes', Inbox, counts.newEnq], ['jobs', 'Jobs', Briefcase]].map(([id, l, Icon, c]) => (
           <a key={id} href={`#${id}`} className={active === id ? 'on' : ''}><Icon size={21} />{l}{c ? <span className="count">{c}</span> : null}</a>
         ))}
-        <a href="#more" onClick={(e) => { e.preventDefault(); setMenu(true) }}><MoreHorizontal size={21} />More</a>
+        <button type="button" className={menu || !tabs.includes(active) ? 'on' : ''} aria-expanded={menu} onClick={() => setMenu(true)}><MoreHorizontal size={21} />More{counts.comp + counts.toInvoice ? <i className="tab-dot" /> : null}</button>
       </nav>
       {s.toast && <div className={`toast${s.toast.tone === 'err' ? ' err' : ''}`} role="status">{s.toast.text}</div>}
       {pwOpen && <PasswordModal onClose={() => setPwOpen(false)} />}
-      <Assistant fab={active !== 'today'} />
+      <Assistant fab={active !== 'today'} open={askOpen} setOpen={setAskOpen} />
+      {add === 'pick' && (
+        <Modal title="Add" onClose={() => setAdd(null)}>
+          <div className="add-list">
+            <button onClick={() => { setAdd(null); go('quote', 'new') }}><FileText size={20} /><span><b>Quote</b>Price a lift and send it to the customer</span></button>
+            <button onClick={() => setAdd('job')}><Briefcase size={20} /><span><b>Job</b>Book a lift straight in, no quote</span></button>
+            <button onClick={() => setAdd('customer')}><UserPlus size={20} /><span><b>Customer</b>Company, contacts and terms</span></button>
+          </div>
+        </Modal>
+      )}
+      {add === 'job' && <NewJob onClose={() => setAdd(null)} onBooked={(id) => go('job', id)} />}
+      {add === 'customer' && <CustomerForm onClose={() => setAdd(null)} />}
     </div>
     </AskProvider>
   )

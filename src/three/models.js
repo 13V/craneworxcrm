@@ -1,22 +1,13 @@
 // The 3D fleet. The machines are modelled in Blender (see /models) and downloaded one at a time, when first needed.
 // Units are metres. +x is the front of the machine, +y is up, the wheels sit on y = 0.
 import * as THREE from 'three'
+import { modelKey } from './kind.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 const FILES = import.meta.glob('../assets/models/*.glb', { query: '?url', import: 'default', eager: true })
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const loads = new Map()
-
-function modelKind(asset) {
-  const t = Number(asset?.tonnes) || 0
-  if (asset?.type === 'Slewing') return 'slewing'
-  if (asset?.kind === 'platform') return 'platform'
-  if (asset?.kind === 'crane') return t >= 35 ? 'franna40' : t >= 25 ? 'franna25' : 'franna20'
-  return 'truck'
-}
-// pose: 'show' has the boom up for the fleet pages, 'travel' has it stowed for the road.
-export const modelKey = (asset, pose = 'show') => `${modelKind(asset)}-${pose}`
 
 function prepare(scene) {
   scene.traverse((o) => {

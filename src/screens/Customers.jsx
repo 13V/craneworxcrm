@@ -352,7 +352,7 @@ const TERMS = ['Pay on completion', '7 days', '14 days', '30 days', '30 days EOM
 
 // Add a customer or edit their details and contacts. Invoices and statements
 // go to the contact whose role mentions "Accounts", otherwise the first contact.
-function CustomerForm({ customer, onClose }) {
+export function CustomerForm({ customer, onClose }) {
   const s = useStore()
   const [f, setF] = useState({ name: customer?.name || '', type: customer?.type || '', terms: customer?.terms || TERMS[0], creditLimit: customer?.creditLimit || 0 })
   const [contacts, setContacts] = useState(() => (customer?.contacts.length ? customer.contacts.map((x) => ({ ...x })) : [{ name: '', role: '', phone: '', email: '' }]))

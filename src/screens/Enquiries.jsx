@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Phone, Globe, FileText, Send, CheckCircle2, XCircle, Save, ArrowRight, Settings as Cog, Plus, Clock, Eye, Link2, Copy, FileSignature } from 'lucide-react'
 import { useStore, go, sendResult } from '../store.jsx'
 import { quoteEmail } from '../emails.js'
@@ -210,6 +210,7 @@ function QuoteBuilder({ param }) {
   const [init] = useState(() => initForm(s, param))
   const [f, setF] = useState(init.f)
   const [quoteId, setQuoteId] = useState(init.quote?.id || null)
+  const preview = useRef(null)
   const [sendOpen, setSendOpen] = useState(false)
   const [sendTo, setSendTo] = useState({ sms: false, phone: '', email: false, address: '', deposit: false })
   const [copyOpen, setCopyOpen] = useState(null)
@@ -447,18 +448,26 @@ function QuoteBuilder({ param }) {
 
           <div className="enq-btns">
             <button className="btn" disabled={!canSave || busy} onClick={saveDraft}><Save size={16} />{status === 'draft' ? 'Save draft' : 'Save changes'}</button>
-            <button className="btn primary" disabled={!canSave || busy || isAccepted} onClick={openSend}><Send size={16} />{status === 'sent' ? 'Send again' : 'Send to customer'}</button>
+            <button className="btn primary hide-phone" disabled={!canSave || busy || isAccepted} onClick={openSend}><Send size={16} />{status === 'sent' ? 'Send again' : 'Send to customer'}</button>
             <button className="btn dark" disabled={!canSave || busy || isAccepted} onClick={accept}><CheckCircle2 size={16} />Mark accepted</button>
             <button className="btn ghost danger" disabled={!canSave || busy || status === 'lost'} onClick={lose}><XCircle size={16} />Mark lost</button>
           </div>
           {!canSave && <div className="small muted">Choose a customer, add a job title and pick a crane to save or send.</div>}
         </div>
 
-        <div className="enq-preview-wrap">
+        <div className="enq-preview-wrap" ref={preview}>
           <div className="small muted enq-preview-label">Live preview, what the customer sees</div>
           <QuoteDoc id={displayId} custName={custName} contact={f.contact} phone={contactPhone} f={f} craneName={asset?.name} price={price} valid={valid} terms={cust?.terms} deposit={sendOpen && sendTo.deposit ? { amount: depositAmount, pct: deposits.pct, terms: deposits.terms } : quote?.deposit > 0 && !paused ? { amount: quote.deposit, pct: deposits.pct, terms: deposits.terms } : null} />
         </div>
       </div>
+
+      {!isAccepted && (
+        <div className="enq-bar only-phone"><div>
+          <div className="enq-bar-sum">{canSave ? <><b className="num">{money(price.total, true)}</b><span>inc GST</span></> : <span>{!asset ? 'Pick a crane' : !f.title.trim() ? 'Add a job title' : 'Choose a customer'} to send</span>}</div>
+          <button className="btn" onClick={() => preview.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Preview</button>
+          <button className="btn primary" disabled={!canSave || busy} onClick={openSend}><Send size={16} />{status === 'sent' ? 'Send again' : 'Send'}</button>
+        </div></div>
+      )}
 
       {leaving && (
         <Modal title="Save this quote first?" onClose={stay}
