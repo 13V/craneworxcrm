@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Search, Truck, MessageSquare, Smartphone, XCircle, Phone, MapPin, FileCheck2, RotateCcw, ArrowRight } from 'lucide-react'
+import { Plus, Search, Truck, MessageSquare, Smartphone, XCircle, Phone, MapPin, FileCheck2, RotateCcw, ArrowRight } from 'lucide-react'
 import { useStore, go, sendResult } from '../store.jsx'
 import { company, ticketTypes, TODAY } from '../data.js'
 import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, priceDocket, docketHours, checkAllocation, ticketOf, statusMeta } from '../logic.js'
 import { PageHead, Card, Badge, StatusBadge, ExpiryBadge, Alert, Modal, Field, Empty, Avatar, Views, SortTh, sortRows, Pager, Photos } from '../ui.jsx'
 import Allocate from '../Allocate.jsx'
+import NewJob from '../NewJob.jsx'
 import './Jobs.css'
 
 const tel = (p = '') => 'tel:' + p.replace(/\s/g, '')
@@ -44,6 +45,7 @@ function JobList() {
   const [status, setStatus] = useState('')
   const [sort, setSort] = useState({ key: 'when', dir: 'asc' })
   const [pg, setPg] = useState(0)
+  const [adding, setAdding] = useState(false)
   const get = {
     id: (j) => Number(j.id.slice(2)), title: (j) => j.title, when: (j) => j.date + j.start, cust: (j) => s.customer[j.customerId]?.name,
     suburb: (j) => j.suburb, crane: (j) => s.asset[j.assetId]?.name || '~', op: (j) => s.person[j.operatorId]?.name || '~',
@@ -67,8 +69,10 @@ function JobList() {
   return (
     <>
       <PageHead title="Jobs" sub="Every lift from booking to paid.">
-        <button className="btn primary hide-phone" onClick={() => go('quote', 'new')}>New quote</button>
+        <button className="btn hide-phone" onClick={() => go('quote', 'new')}>New quote</button>
+        <button className="btn primary" onClick={() => setAdding(true)}><Plus size={15} />New job</button>
       </PageHead>
+      {adding && <NewJob onClose={() => setAdding(false)} onBooked={(id) => go('job', id)} />}
       <Views label="Saved views" value={filter} onChange={pickView} options={filters.map(([k, l]) => [k, l, counts[k]])} />
       <Card className="dg-card">
         <div className="dg-tools">
@@ -92,7 +96,7 @@ function JobList() {
           <div className="grow" />
           <span className="dg-sum small muted num">{rows.length} job{rows.length === 1 ? '' : 's'}, {money(total)} ex GST</span>
         </div>
-        {rows.length === 0 ? <Empty>{s.jobs.length ? 'No jobs match. Try another view or clear the filters.' : 'No jobs yet. A job is created when a quote is marked accepted.'}</Empty> : (
+        {rows.length === 0 ? <Empty>{s.jobs.length ? 'No jobs match. Try another view or clear the filters.' : 'No jobs yet. Book one with New job, or mark a quote as accepted.'}</Empty> : (
           <div className="scroll"><table className="dg tbl-stack jobs-tbl">
             <thead><tr>
               <SortTh k="id" sort={sort} setSort={setSort}>Job #</SortTh>

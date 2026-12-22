@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { supa, api as server, xero as xeroCall, assistant } from './supa.js'
 import { TODAY, day, pad, applySettings } from './data.js'
+import { hasUnsaved, holdMove } from './unsaved.js'
 
 const TABLES = ['jobs', 'quotes', 'enquiries', 'invoices', 'assets', 'crew', 'customers']
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0
@@ -77,7 +78,7 @@ export function StoreProvider({ me, onSignOut, children }) {
     })
     ch.subscribe()
     // Coming back to the tab: catch up on anything missed, and roll over to a new day.
-    const wake = () => { if (document.visibilityState !== 'visible') return; if (day(0) !== TODAY) location.reload(); else { loadAll(); loadSeq() } }
+    const wake = () => { if (document.visibilityState !== 'visible') return; if (day(0) !== TODAY && !hasUnsaved()) location.reload(); else { loadAll(); loadSeq() } }
     document.addEventListener('visibilitychange', wake)
     return () => { supa.removeChannel(ch); document.removeEventListener('visibilitychange', wake) }
   }, [loadAll, loadSeq, loadLinks])
@@ -160,7 +161,7 @@ export function StoreProvider({ me, onSignOut, children }) {
 
   const value = useMemo(() => {
     const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]))
-    return { ...state, ...api, notify, toast, me, office, signOut: onSignOut,
+    return { ...state, ...api, notify, toast, me, office, signOut: () => { if (!hasUnsaved() || window.confirm('Sign out? What you’ve filled in and not saved will be lost.')) onSignOut() },
       asset: byId(state.assets), person: byId(state.crew), customer: byId(state.customers), job: byId(state.jobs) }
   }, [state, api, notify, toast, me, office, onSignOut])
 
@@ -189,7 +190,19 @@ export function sendResult(r, kind, who) {
 export function useRoute() {
   const get = () => (location.hash || '#today').slice(1)
   const [route, setRoute] = useState(get)
-  useEffect(() => { const f = () => { setRoute(get()); window.scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  const shown = useRef(route)
+  useEffect(() => {
+    const show = (r) => { shown.current = r; setRoute(r); window.scrollTo(0, 0) }
+    const f = () => {
+      const next = get()
+      if (next === shown.current) return
+      // A half-filled form gets to ask first. Staying puts the address back to the page still on screen.
+      const held = holdMove({ leave: () => show(get()), stay: () => history.replaceState(null, '', `#${shown.current}`) })
+      if (!held) show(next)
+    }
+    addEventListener('hashchange', f)
+    return () => removeEventListener('hashchange', f)
+  }, [])
   const i = route.indexOf('-')
   return i < 0 ? { page: route, param: null } : { page: route.slice(0, i), param: route.slice(i + 1) }
 }

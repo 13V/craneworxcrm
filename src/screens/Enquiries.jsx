@@ -4,7 +4,8 @@ import logo from '../assets/logo.webp'
 import { useStore, go, sendResult } from '../store.jsx'
 import { quoteEmail } from '../emails.js'
 import { company, rateCard, day, TODAY } from '../data.js'
-import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, pctText } from '../logic.js'
+import { money, fmtDay, fmtLong, dayLabel, time12, daysUntil, priceEstimate, pctText, newCustomerDoc, suburbOf } from '../logic.js'
+import { useUnsaved } from '../unsaved.js'
 import { PageHead, Card, Stat, Badge, Alert, Modal, Field, Seg, Empty } from '../ui.jsx'
 import Allocate from '../Allocate.jsx'
 import './Enquiries.css'
@@ -200,12 +201,15 @@ function QuoteBuilder({ param }) {
   const [sendTo, setSendTo] = useState({ sms: false, phone: '', email: false, address: '' })
   const [busy, setBusy] = useState(false)
   const [allocJob, setAllocJob] = useState(null)
+  const [leaving, setLeaving] = useState(null)
+  const unsaved = useUnsaved(setLeaving)
   const quote = s.quotes.find((q) => q.id === quoteId)
   const status = quote?.status || 'draft'
   const missingQuote = !init.quote && !['new'].includes(param) && !param.startsWith('from-') && !param.startsWith('for-')
 
   const set = (k) => (e) => {
     const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value
+    unsaved.touch()
     setF((x) => {
       const n = { ...x, [k]: v }
       if (k === 'customerId' && s.customer[v]) {
@@ -233,11 +237,7 @@ function QuoteBuilder({ param }) {
   const persist = async (patch = {}, msg) => {
     let customerId = f.customerId
     if (customerId === 'new') {
-      customerId = await s.addCustomer({
-        name: f.newName.trim(), type: f.newName === f.contact ? 'Private' : 'New customer', terms: 'Pay on completion', creditLimit: 0, since: TODAY.slice(0, 4),
-        contacts: [{ name: f.contact || f.newName, role: 'Contact', phone: f.newPhone, email: f.newEmail.trim() }],
-        sites: f.address ? [{ address: f.address, notes: '' }] : [], notes: f.enquiryId ? `Came in through the website (${f.enquiryId}).` : 'Added from a quote.',
-      })
+      customerId = await s.addCustomer(newCustomerDoc(f, f.enquiryId ? `Came in through the website (${f.enquiryId}).` : 'Added from a quote.'))
       if (!customerId) return null
       setF((x) => ({ ...x, customerId }))
     }
@@ -254,12 +254,15 @@ function QuoteBuilder({ param }) {
       setQuoteId(id)
       if (msg) s.log(msg.replace('this quote', id))
     }
+    unsaved.clear()
     if (f.enquiryId && patch.status !== 'lost') s.updateEnquiry(f.enquiryId, { status: 'quoted' })
     return { id, customerId, data }
   }
 
   const guard = (fn) => async () => { if (busy) return; setBusy(true); try { await fn() } finally { setBusy(false) } }
   const saveDraft = guard(async () => { const r = await persist({}, null); if (!r) return; s.notify(`${r.id} saved as a draft`); if (!quoteId) go('quote', r.id) })
+  const saveAndLeave = guard(async () => { const r = await persist({}, null); if (!r) return; s.notify(`${r.id} saved`); leaving.leave() })
+  const stay = () => { leaving.stay(); setLeaving(null) }
   const lose = guard(async () => { const r = await persist({ status: 'lost' }, `Quote ${quoteId || 'this quote'} marked lost`); if (r) s.notify(`${r.id} marked as lost`) })
   const openSend = () => { setSendTo({ sms: !!contactPhone, phone: contactPhone || '', email: !!contactEmail, address: contactEmail || '' }); setSendOpen(true) }
   // Saves the quote with the price frozen at what the customer is sent, then texts and emails it.
@@ -281,9 +284,8 @@ function QuoteBuilder({ param }) {
     const r = await persist({ status: 'accepted' })
     if (!r) return
     const { id, customerId, data } = r
-    const parts = (f.address || '').split(',').map((x) => x.trim()).filter(Boolean)
     const job = {
-      customerId, contact: data.contact, title: data.title, address: data.address, suburb: parts[parts.length - 1] || 'Adelaide',
+      customerId, contact: data.contact, title: data.title, address: data.address, suburb: suburbOf(data.address),
       date: data.date, start: data.start, estHours: Math.max(1, data.estHours), travel: data.travel, assetId: data.assetId, operatorId: null, dogmanId: null,
       status: 'booked', po: '', load: data.load, liftPlan: 'Level 1', swms: false, permits: [], quoteId: id, siteNotes: data.notes,
     }
@@ -406,6 +408,14 @@ function QuoteBuilder({ param }) {
           <QuoteDoc id={displayId} custName={custName} contact={f.contact} phone={contactPhone} f={f} asset={asset} price={price} valid={valid} terms={cust?.terms} />
         </div>
       </div>
+
+      {leaving && (
+        <Modal title="Save this quote first?" onClose={stay}
+          foot={<><button className="btn ghost danger" disabled={busy} onClick={() => { unsaved.clear(); leaving.leave() }}>Discard changes</button><button className="btn" disabled={busy} onClick={stay}>Keep editing</button><button className="btn primary" disabled={!canSave || busy} onClick={saveAndLeave}><Save size={16} />{quoteId ? 'Save and leave' : 'Save draft and leave'}</button></>}>
+          <p style={{ margin: 0 }}>{quoteId ? `Your changes to ${quoteId} haven’t been saved.` : 'This quote hasn’t been saved yet.'} If you leave now, that work is lost.</p>
+          {!canSave && <div className="small muted">To save it, go back and add a customer, a job title and a crane.</div>}
+        </Modal>
+      )}
 
       {sendOpen && (
         <Modal title={`Send quote ${displayId}`} onClose={() => setSendOpen(false)}

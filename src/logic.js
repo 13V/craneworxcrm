@@ -63,6 +63,16 @@ export function priceEstimate({ asset, estHours, travel = 0, dogman = false, pil
   return { lines, subtotal, gst, total: subtotal + gst, loading: load }
 }
 
+// The suburb is whatever follows the last comma in the address.
+export const suburbOf = (address) => (address || '').split(',').map((x) => x.trim()).filter(Boolean).pop() || 'Adelaide'
+
+// A first record for a customer typed into a quote or a new job.
+export const newCustomerDoc = (f, notes) => ({
+  name: f.newName.trim(), type: f.newName === f.contact ? 'Private' : 'New customer', terms: 'Pay on completion', creditLimit: 0, since: TODAY.slice(0, 4),
+  contacts: [{ name: f.contact || f.newName.trim(), role: 'Contact', phone: f.newPhone, email: f.newEmail.trim() }],
+  sites: f.address ? [{ address: f.address, notes: '' }] : [], notes,
+})
+
 // Hours on site from a docket, less breaks.
 export function docketHours(d) {
   if (!d?.start || !d?.finish) return 0

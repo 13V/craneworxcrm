@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Move, Moon, AlertTriangle, CalendarX, Truck, Users, Hand, Lock } from 'lucide-react'
+import { Plus, ChevronLeft, ChevronRight, Move, Moon, AlertTriangle, CalendarX, Truck, Users, Hand, Lock } from 'lucide-react'
 import { useStore, go } from '../store.jsx'
 import { TODAY, ymd, ticketTypes } from '../data.js'
 import { parseDay, fmtDay, time12, toMin, expiryState, checkAllocation, loadingFor, initials } from '../logic.js'
 import { holidayOn } from '../holidays.js'
 import { PageHead, Badge, StatusBadge, Avatar, Alert, Modal, Seg } from '../ui.jsx'
 import Allocate from '../Allocate.jsx'
+import NewJob from '../NewJob.jsx'
 import './Board.css'
 
 const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return ymd(d) }
@@ -73,6 +74,7 @@ export default function Board() {
   const rowName = (id) => (id === 'none' ? (view === 'assets' ? 'Unallocated' : 'no operator') : view === 'assets' ? s.asset[id]?.name : s.person[id]?.name)
 
   const weekLabel = `${fmtDay(days[0], { day: 'numeric', month: 'short' })} to ${fmtDay(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`
+  const [adding, setAdding] = useState(false)
   const jumpTo = (date) => { const ws = weekStartFor(date); setWeek(Math.round((parseDay(ws) - parseDay(baseStart)) / 604800000)); setPhoneDay(date) }
 
   // Drag and drop
@@ -201,7 +203,9 @@ export default function Board() {
           <button className="icon-btn" onClick={() => setWeek((w) => w + 1)} aria-label="Next week"><ChevronRight size={18} /></button>
         </div>
         <span className="hide-phone"><Seg value={view} onChange={setView} label="Board rows" options={[['assets', <span key="a" className="row" style={{ gap: 6 }}><Truck size={14} />Fleet</span>], ['crew', <span key="c" className="row" style={{ gap: 6 }}><Users size={14} />Crew</span>]]} /></span>
+        <button className="btn primary" onClick={() => setAdding(true)}><Plus size={15} />New job</button>
       </PageHead>
+      {adding && <NewJob onClose={() => setAdding(false)} onBooked={(id, date) => jumpTo(date)} />}
 
       <div className="board-week-label"><b>{weekLabel}</b><span className="muted">, {inWeek.length} job{inWeek.length === 1 ? '' : 's'}</span></div>
 

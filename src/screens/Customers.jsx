@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Search, Phone, Mail, MapPin, Plus, FileText, AlertTriangle, Save } from 'lucide-react'
+import { CalendarPlus, Search, Phone, Mail, MapPin, Plus, FileText, AlertTriangle, Save } from 'lucide-react'
+import NewJob from '../NewJob.jsx'
 import { useStore, go } from '../store.jsx'
 import { TODAY } from '../data.js'
 import { money, fmtDay, dayLabel, time12, daysUntil, priceDocket } from '../logic.js'
@@ -128,6 +129,7 @@ function CustomerDetail({ id }) {
   const [notes, setNotes] = useState(c?.notes || '')
   const [tab, setTab] = useState('overview')
   const [edit, setEdit] = useState(false)
+  const [booking, setBooking] = useState(false)
   if (!c) return (
     <>
       <PageHead title="Customer not found" crumb={{ href: '#customers', label: 'Customers' }} />
@@ -165,8 +167,10 @@ function CustomerDetail({ id }) {
         sub={<>{c.type}, customer since {c.since}, {c.terms}</>}>
         {c.contacts[0] && <a className="btn" href={tel(c.contacts[0].phone)}><Phone size={15} />Call {c.contacts[0].name.split(' ')[0]}</a>}
         <button className="btn" onClick={() => setEdit(true)}>Edit</button>
+        <button className="btn" onClick={() => setBooking(true)}><CalendarPlus size={15} />New job</button>
         <button className="btn primary" onClick={() => go('quote', 'for-' + c.id)}><FileText size={15} />New quote</button>
       </PageHead>
+      {booking && <NewJob customerId={c.id} onClose={() => setBooking(false)} onBooked={(id) => go('job', id)} />}
       {edit && <CustomerForm customer={c} onClose={() => setEdit(false)} />}
 
       {acc.overLimit && <div className="cus-alert"><Alert tone="red"><b>Over credit limit.</b> {money(acc.owing)} owing against a {money(c.creditLimit)} limit. Talk to accounts before booking more work.</Alert></div>}
